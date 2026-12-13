@@ -31,7 +31,7 @@ class AppUpdateMetadataTests(unittest.TestCase):
             "draft": False,
             "prerelease": False,
             "published_at": "2026-12-13T10:00:00Z",
-            "html_url": "https://github.com/abdkh99/YT-Downloader-Pro/releases/tag/v1.4.2",
+            "html_url": "https://github.com/abdkh99/YT-Downloader-Pro/releases/tag/v1.4.3",
             "body": "Release notes",
             "assets": [{
                 "name": app_update.ASSET_NAME,
@@ -125,6 +125,7 @@ class AppUpdateNetworkTests(unittest.TestCase):
             self.assertTrue(zipfile.is_zipfile(result))
             self.assertEqual(result.stat().st_size, len(content))
             self.assertEqual(request.call_count, 2)
+            self.assertEqual(request.call_args.kwargs["timeout"], 240)
             self.assertTrue(any(downloaded == len(content) for downloaded, _ in progress))
 
     def test_download_failure_cleans_partial_package(self):
