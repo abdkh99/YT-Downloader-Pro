@@ -91,20 +91,20 @@ class FormatClassificationTests(unittest.TestCase):
 
     def test_all_formats_selector_caps_resolution(self):
         selector = build_video_selector(1080, "all", True)
-        self.assertIn("[height<=1080]", selector)
+        self.assertIn("[height=1080]", selector)
         self.assertIn("bv", selector)
         self.assertIn("+ba", selector)
 
     def test_compatible_selector_prefers_mp4_h264_and_skips_hls_dash(self):
         selector = build_video_selector(720, "stable", True)
-        self.assertIn("[height<=720]", selector)
+        self.assertIn("[height=720]", selector)
         self.assertIn("[ext=mp4]", selector)
         self.assertIn("[vcodec^=avc1]", selector)
         self.assertIn("protocol!*=m3u8", selector)
         self.assertIn("protocol!*=dash", selector)
 
     def test_no_ffmpeg_uses_progressive_stream_only(self):
-        self.assertEqual(build_video_selector(1080, "all", False), "b[height<=1080]")
+        self.assertEqual(build_video_selector(1080, "all", False), "b[height=1080]")
 
 
 if __name__ == "__main__":
