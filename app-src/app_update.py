@@ -181,7 +181,7 @@ def download_verified_app_update(
                     progress_callback(0, max(0, total))
                 with temporary.open("wb") as output:
                     while True:
-                        chunk = response.read(1024 * 1024)
+                        chunk = response.read(256 * 1024)
                         if not chunk:
                             break
                         output.write(chunk)
