@@ -10,12 +10,15 @@ import hashlib
 import json
 import os
 import re
+import socket
 import subprocess
 import tempfile
+import time
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, Callable
 
 from version import APP_VERSION, GITHUB_REPOSITORY
 
@@ -25,7 +28,8 @@ CHECKSUM_NAME = ASSET_NAME + ".sha256"
 USER_AGENT = f"YTDownloaderPro/{APP_VERSION}"
 
 
-def _request(url: str, timeout: int = 30) -> bytes:
+def _request(url: str, timeout: int = 45, retries: int = 3) -> bytes:
+    """Fetch a small GitHub response with bounded retries for transient network failures."""
     request = urllib.request.Request(
         url,
         headers={
@@ -34,8 +38,28 @@ def _request(url: str, timeout: int = 30) -> bytes:
             "X-GitHub-Api-Version": "2022-11-28",
         },
     )
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        return response.read()
+    last_error: Exception | None = None
+    for attempt in range(max(1, retries)):
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                return response.read()
+        except urllib.error.HTTPError as exc:
+            if exc.code not in {408, 429, 500, 502, 503, 504}:
+                raise RuntimeError(f"GitHub returned HTTP {exc.code}: {exc.reason}") from exc
+            last_error = exc
+        except (urllib.error.URLError, TimeoutError, socket.timeout, ConnectionError, OSError) as exc:
+            last_error = exc
+
+        if attempt + 1 < max(1, retries):
+            time.sleep(min(2 ** attempt, 4))
+
+    detail = str(last_error or "unknown network error")
+    if isinstance(last_error, (TimeoutError, socket.timeout)):
+        detail = "the server did not respond before the timeout"
+    raise RuntimeError(
+        f"Could not read the GitHub release information after {max(1, retries)} attempts: {detail}. "
+        "Check your internet connection and try again."
+    ) from last_error
 
 
 def version_tuple(value: str) -> tuple[int, ...]:
@@ -52,7 +76,10 @@ def is_newer(candidate: str, current: str = APP_VERSION) -> bool:
 
 def check_latest_app_release() -> dict[str, Any]:
     """Read latest stable release metadata and its expected SHA-256 checksum."""
-    payload = json.loads(_request(API_URL).decode("utf-8"))
+    try:
+        payload = json.loads(_request(API_URL, timeout=45, retries=3).decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise RuntimeError("GitHub returned invalid release metadata. Please try again later.") from exc
     if payload.get("draft") or payload.get("prerelease"):
         raise RuntimeError("The app update endpoint returned a draft or prerelease; update rejected.")
 
@@ -72,7 +99,7 @@ def check_latest_app_release() -> dict[str, Any]:
     else:
         if not checksum_asset or not checksum_asset.get("browser_download_url"):
             raise RuntimeError(f"The release is missing {CHECKSUM_NAME}.")
-        checksum_text = _request(checksum_asset["browser_download_url"]).decode("utf-8", errors="strict")
+        checksum_text = _request(checksum_asset["browser_download_url"], timeout=45, retries=3).decode("utf-8", errors="strict")
         match = re.search(r"\b([0-9a-fA-F]{64})\b", checksum_text)
         if not match:
             raise RuntimeError("The release checksum file does not contain a valid SHA-256 digest.")
@@ -90,6 +117,7 @@ def check_latest_app_release() -> dict[str, Any]:
         "url": archive["browser_download_url"],
         "sha256": sha256,
         "asset_name": ASSET_NAME,
+        "size": int(archive.get("size") or 0),
         "current_version": APP_VERSION,
         "update_available": is_newer(version),
     }
@@ -122,35 +150,84 @@ def _validate_archive(path: Path) -> None:
         raise RuntimeError("The downloaded app update is not a valid ZIP archive.") from exc
 
 
-def download_verified_app_update(release: dict[str, Any]) -> Path:
-    """Download to the user's local update cache and verify the exact release hash."""
+def download_verified_app_update(
+    release: dict[str, Any],
+    progress_callback: Callable[[int, int], None] | None = None,
+) -> Path:
+    """Download to the user's local cache, retry transient timeouts, then verify the exact release hash."""
     base = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
     cache = base / "YTDownloaderPro" / "updates"
     cache.mkdir(parents=True, exist_ok=True)
     destination = cache / f"YTDownloaderPro-{release['version']}.zip"
     temporary = destination.with_suffix(destination.suffix + ".part")
-    digest = hashlib.sha256()
-    try:
-        request = urllib.request.Request(
-            release["url"], headers={"User-Agent": USER_AGENT, "Accept": "application/octet-stream"}
-        )
-        with urllib.request.urlopen(request, timeout=120) as response, temporary.open("wb") as output:
-            while True:
-                chunk = response.read(1024 * 1024)
-                if not chunk:
-                    break
-                output.write(chunk)
-                digest.update(chunk)
-        actual = digest.hexdigest().lower()
-        if actual != str(release["sha256"]).lower():
-            raise RuntimeError("App update SHA-256 verification failed. The package was rejected.")
-        if temporary.stat().st_size < 100_000:
-            raise RuntimeError("The app update package is unexpectedly small.")
-        _validate_archive(temporary)
-        temporary.replace(destination)
-        return destination
-    finally:
+    expected_size = int(release.get("size") or 0)
+    last_error: Exception | None = None
+    downloaded_ok = False
+
+    for attempt in range(3):
         temporary.unlink(missing_ok=True)
+        downloaded = 0
+        try:
+            request = urllib.request.Request(
+                release["url"],
+                headers={"User-Agent": USER_AGENT, "Accept": "application/octet-stream"},
+            )
+            with urllib.request.urlopen(request, timeout=90) as response:
+                try:
+                    total = int(response.headers.get("Content-Length") or expected_size)
+                except (TypeError, ValueError):
+                    total = expected_size
+                if progress_callback:
+                    progress_callback(0, max(0, total))
+                with temporary.open("wb") as output:
+                    while True:
+                        chunk = response.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        output.write(chunk)
+                        downloaded += len(chunk)
+                        if progress_callback:
+                            progress_callback(downloaded, max(0, total))
+            if total > 0 and downloaded != total:
+                raise TimeoutError(
+                    f"The server closed the connection early ({downloaded} of {total} bytes received)."
+                )
+            downloaded_ok = True
+            break
+        except urllib.error.HTTPError as exc:
+            if exc.code not in {408, 429, 500, 502, 503, 504}:
+                raise RuntimeError(f"App update download returned HTTP {exc.code}: {exc.reason}") from exc
+            last_error = exc
+        except (urllib.error.URLError, TimeoutError, socket.timeout, ConnectionError, OSError) as exc:
+            last_error = exc
+
+        temporary.unlink(missing_ok=True)
+        if attempt < 2:
+            if progress_callback:
+                progress_callback(0, max(0, expected_size))
+            time.sleep(min(2 ** attempt, 4))
+
+    if not downloaded_ok:
+        detail = str(last_error or "unknown download error")
+        if isinstance(last_error, (TimeoutError, socket.timeout)):
+            detail = "the package download timed out"
+        raise RuntimeError(
+            f"Could not download the app update after 3 attempts: {detail}. "
+            "The installed application was not changed; check your connection and retry."
+        ) from last_error
+
+    digest = hashlib.sha256()
+    with temporary.open("rb") as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(chunk)
+    actual = digest.hexdigest().lower()
+    if actual != str(release["sha256"]).lower():
+        raise RuntimeError("App update SHA-256 verification failed. The package was rejected.")
+    if temporary.stat().st_size < 100_000:
+        raise RuntimeError("The app update package is unexpectedly small.")
+    _validate_archive(temporary)
+    temporary.replace(destination)
+    return destination
 
 
 POWERSHELL_INSTALLER = r'''param(
