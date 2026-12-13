@@ -24,3 +24,19 @@
 - Shows a Windows error dialog if the background installation fails and includes the log location.
 - Attempts to restore the previous application folder if installing or restarting the new executable fails.
 - Adds automated tests for the updater process working directory and failure-reporting safeguards.
+
+
+# YT Downloader Pro 1.4.2
+
+## Update reliability
+- Adds bounded retries with exponential backoff for transient GitHub API and release-download timeouts.
+- Raises the large portable ZIP read timeout from 120 to 240 seconds and reports actionable network errors after retries.
+- Streams download progress to the application progress bar and verifies the final SHA-256 and ZIP contents before installing.
+- Removes partial downloads after failures; the installed application remains untouched until the verified external installer is started.
+
+## Video quality and interface
+- Keeps resolution choices disabled until a video URL has been scanned; the selector lists only heights available in that video.
+- Explains per-resolution options as direct MP4, FFmpeg merge, or other formats in both Arabic and English.
+- Clears stale resolutions immediately when the user changes the URL.
+- Makes the format detail preview use the exact selected resolution, matching the download selector.
+- Clarifies that H.264 / MP4 is a playback-compatibility preference, not a promise of network stability.
