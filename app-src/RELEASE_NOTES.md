@@ -30,7 +30,7 @@
 
 ## Update reliability
 - Adds bounded retries with exponential backoff for transient GitHub API and release-download timeouts.
-- Increases the per-read timeout for the large portable ZIP and reports actionable network errors after retries.
+- Raises the large portable ZIP read timeout from 120 to 240 seconds and reports actionable network errors after retries.
 - Streams download progress to the application progress bar and verifies the final SHA-256 and ZIP contents before installing.
 - Removes partial downloads after failures; the installed application remains untouched until the verified external installer is started.
 
