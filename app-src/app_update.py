@@ -216,18 +216,21 @@ def download_verified_app_update(
             "The installed application was not changed; check your connection and retry."
         ) from last_error
 
-    digest = hashlib.sha256()
-    with temporary.open("rb") as source:
-        for chunk in iter(lambda: source.read(1024 * 1024), b""):
-            digest.update(chunk)
-    actual = digest.hexdigest().lower()
-    if actual != str(release["sha256"]).lower():
-        raise RuntimeError("App update SHA-256 verification failed. The package was rejected.")
-    if temporary.stat().st_size < 100_000:
-        raise RuntimeError("The app update package is unexpectedly small.")
-    _validate_archive(temporary)
-    temporary.replace(destination)
-    return destination
+    try:
+        digest = hashlib.sha256()
+        with temporary.open("rb") as source:
+            for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                digest.update(chunk)
+        actual = digest.hexdigest().lower()
+        if actual != str(release["sha256"]).lower():
+            raise RuntimeError("App update SHA-256 verification failed. The package was rejected.")
+        if temporary.stat().st_size < 100_000:
+            raise RuntimeError("The app update package is unexpectedly small.")
+        _validate_archive(temporary)
+        temporary.replace(destination)
+        return destination
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 POWERSHELL_INSTALLER = r'''param(
