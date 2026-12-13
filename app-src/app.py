@@ -1295,8 +1295,10 @@ class MainWindow(QMainWindow):
             return
         if value != self.metadata_url:
             self.media_info = None
+            self.format_lookup.clear()
             self.start_button.setEnabled(False)
             self.metadata_label.setText(self.tr("metadata_scanning"))
+            self._populate_combos()
         self._metadata_timer.start()
 
     def _start_metadata_fetch(self) -> None:
