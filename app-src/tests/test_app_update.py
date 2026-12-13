@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import hashlib
+import io
 import json
+import os
 import tempfile
 import unittest
 import zipfile
@@ -24,7 +27,7 @@ class AppUpdateVersionTests(unittest.TestCase):
 class AppUpdateMetadataTests(unittest.TestCase):
     def test_reads_latest_release_asset_digest(self):
         fake = {
-            "tag_name": "v1.4.2",
+            "tag_name": "v1.4.3",
             "draft": False,
             "prerelease": False,
             "published_at": "2026-12-13T10:00:00Z",
@@ -38,9 +41,10 @@ class AppUpdateMetadataTests(unittest.TestCase):
         }
         with patch.object(app_update, "_request", return_value=json.dumps(fake).encode()):
             result = app_update.check_latest_app_release()
-        self.assertEqual(result["version"], "1.4.2")
+        self.assertEqual(result["version"], "1.4.3")
         self.assertEqual(result["sha256"], "a" * 64)
         self.assertTrue(result["update_available"])
+        self.assertGreater(result["size"], 0)
 
     def test_reads_checksum_asset_if_release_digest_missing(self):
         fake = {
@@ -66,6 +70,79 @@ class AppUpdateMetadataTests(unittest.TestCase):
         with patch.object(app_update, "_request", return_value=json.dumps(fake).encode()):
             with self.assertRaises(RuntimeError):
                 app_update.check_latest_app_release()
+
+
+class MemoryResponse:
+    def __init__(self, content: bytes):
+        self._stream = io.BytesIO(content)
+        self.headers = {"Content-Length": str(len(content))}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        self._stream.close()
+
+    def read(self, size: int = -1) -> bytes:
+        return self._stream.read(size)
+
+
+class AppUpdateNetworkTests(unittest.TestCase):
+    def test_release_request_retries_a_transient_timeout(self):
+        with patch.object(
+            app_update.urllib.request,
+            "urlopen",
+            side_effect=[TimeoutError("read timed out"), MemoryResponse(b'{"ok": true}')],
+        ) as request, patch.object(app_update.time, "sleep"):
+            self.assertEqual(app_update._request("https://example.invalid/release", retries=2), b'{"ok": true}')
+        self.assertEqual(request.call_count, 2)
+
+    def test_download_retries_timeout_reports_progress_and_verifies_zip(self):
+        package = io.BytesIO()
+        with zipfile.ZipFile(package, "w", compression=zipfile.ZIP_STORED) as archive:
+            archive.writestr("YTDownloaderPro.exe", os.urandom(110_000))
+        content = package.getvalue()
+        release = {
+            "version": "1.4.3",
+            "url": "https://example.invalid/YTDownloaderPro_Portable.zip",
+            "sha256": hashlib.sha256(content).hexdigest(),
+            "size": len(content),
+        }
+        progress = []
+
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            app_update.os.environ, {"LOCALAPPDATA": directory}
+        ), patch.object(
+            app_update.urllib.request,
+            "urlopen",
+            side_effect=[TimeoutError("read timed out"), MemoryResponse(content)],
+        ) as request, patch.object(app_update.time, "sleep"):
+            result = app_update.download_verified_app_update(
+                release, lambda downloaded, total: progress.append((downloaded, total))
+            )
+            self.assertTrue(result.is_file())
+            self.assertTrue(zipfile.is_zipfile(result))
+            self.assertEqual(result.stat().st_size, len(content))
+            self.assertEqual(request.call_count, 2)
+            self.assertTrue(any(downloaded == len(content) for downloaded, _ in progress))
+
+    def test_download_failure_cleans_partial_package(self):
+        release = {
+            "version": "1.4.3",
+            "url": "https://example.invalid/YTDownloaderPro_Portable.zip",
+            "sha256": "a" * 64,
+            "size": 200_000,
+        }
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            app_update.os.environ, {"LOCALAPPDATA": directory}
+        ), patch.object(
+            app_update.urllib.request, "urlopen", side_effect=TimeoutError("read timed out")
+        ) as request, patch.object(app_update.time, "sleep"):
+            with self.assertRaisesRegex(RuntimeError, "after 3 attempts"):
+                app_update.download_verified_app_update(release)
+            self.assertEqual(request.call_count, 3)
+            cache = Path(directory) / "YTDownloaderPro" / "updates"
+            self.assertFalse(any(cache.glob("*.part")))
 
 
 class AppUpdateArchiveTests(unittest.TestCase):
