@@ -199,20 +199,48 @@ try {
     Start-Process -FilePath (Join-Path $InstallDir $AppExe) -WorkingDirectory $InstallDir
     Write-Log ('Previous version backup: ' + $backup)
 } catch {
-    Write-Log ('UPDATE FAILED: ' + $_.Exception.Message)
-    if ($movedOld -and -not (Test-Path $InstallDir) -and (Test-Path $backup)) {
-        Move-Item -LiteralPath $backup -Destination $InstallDir
-        Write-Log 'Previous application restored.'
+    $errorMessage = $_.Exception.Message
+    Write-Log ('UPDATE FAILED: ' + $errorMessage)
+    try {
+        if ($movedOld -and (Test-Path $backup)) {
+            if (Test-Path $InstallDir) {
+                Remove-Item -LiteralPath $InstallDir -Recurse -Force
+            }
+            Move-Item -LiteralPath $backup -Destination $InstallDir
+            $movedOld = $false
+            Write-Log 'Previous application restored after update failure.'
+        }
+    } catch {
+        Write-Log ('ROLLBACK FAILED: ' + $_.Exception.Message)
     }
-    if (Test-Path $stage) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }
+    if (Test-Path $stage) {
+        Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    try {
+        Add-Type -AssemblyName System.Windows.Forms -ErrorAction Stop
+        $nl = [Environment]::NewLine
+        $message = 'The application update failed.' + $nl + $nl + $errorMessage + $nl + $nl + 'The previous version was restored when possible.' + $nl + $nl + 'Update log: ' + $logFile
+        [System.Windows.Forms.MessageBox]::Show(
+            $message,
+            'YT Downloader Pro - Update failed',
+            [System.Windows.Forms.MessageBoxButtons]::OK,
+            [System.Windows.Forms.MessageBoxIcon]::Error
+        ) | Out-Null
+    } catch {
+        Write-Log ('Could not display the update error dialog: ' + $_.Exception.Message)
+    }
     exit 1
 }
 '''
 
 
+def _is_windows() -> bool:
+    return os.name == "nt"
+
+
 def launch_update_installer(archive_path: Path, install_dir: Path, wait_pid: int, app_exe: str = "YTDownloaderPro.exe") -> None:
     """Launch an external helper that waits for this process and applies the update."""
-    if os.name != "nt":
+    if not _is_windows():
         raise RuntimeError("Self-updating the portable app is supported only on Windows.")
     script_dir = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / "YTDownloaderPro" / "updates"
     script_dir.mkdir(parents=True, exist_ok=True)
@@ -224,4 +252,14 @@ def launch_update_installer(archive_path: Path, install_dir: Path, wait_pid: int
         "-WaitPid", str(wait_pid), "-InstallDir", str(install_dir), "-ZipPath", str(archive_path), "-AppExe", app_exe,
     ]
     flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    subprocess.Popen(command, close_fds=True, creationflags=flags)
+    # The helper must never inherit the application's install directory as its
+    # working directory: it has to rename that directory during installation.
+    subprocess.Popen(
+        command,
+        cwd=str(script_dir),
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        close_fds=True,
+        creationflags=flags,
+    )

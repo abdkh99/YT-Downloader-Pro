@@ -95,5 +95,34 @@ class AppUpdateArchiveTests(unittest.TestCase):
                 app_update._validate_archive(path)
 
 
+class AppUpdateInstallerLaunchTests(unittest.TestCase):
+    def test_powershell_helper_uses_working_directory_outside_install_dir(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            local_app_data = root / "LocalAppData"
+            install_dir = root / "YTDownloaderPro"
+            local_app_data.mkdir()
+            install_dir.mkdir()
+            archive = root / "update.zip"
+            archive.write_bytes(b"placeholder")
+
+            with patch.dict(app_update.os.environ, {"LOCALAPPDATA": str(local_app_data)}):
+                with patch.object(app_update, "_is_windows", return_value=True):
+                    with patch.object(app_update.subprocess, "Popen") as popen:
+                        app_update.launch_update_installer(archive, install_dir, 1234)
+
+            kwargs = popen.call_args.kwargs
+            self.assertEqual(kwargs["cwd"], str(local_app_data / "YTDownloaderPro" / "updates"))
+            self.assertNotEqual(Path(kwargs["cwd"]).resolve(), install_dir.resolve())
+            self.assertIs(kwargs["stdin"], app_update.subprocess.DEVNULL)
+            self.assertIs(kwargs["stdout"], app_update.subprocess.DEVNULL)
+            self.assertIs(kwargs["stderr"], app_update.subprocess.DEVNULL)
+
+    def test_powershell_installer_reports_failure_and_attempts_rollback(self):
+        self.assertIn("YT Downloader Pro - Update failed", app_update.POWERSHELL_INSTALLER)
+        self.assertIn("Previous application restored after update failure.", app_update.POWERSHELL_INSTALLER)
+        self.assertIn("Update log:", app_update.POWERSHELL_INSTALLER)
+
+
 if __name__ == "__main__":
     unittest.main()
