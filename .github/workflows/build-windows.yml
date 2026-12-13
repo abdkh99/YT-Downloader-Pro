@@ -22,34 +22,14 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Reassemble and extract application source
+      - name: Verify and extract application source
         shell: pwsh
         run: |
-          $parts = @(
-            'source-archive/part-01.b64',
-            'source-archive/part-02.b64',
-            'source-archive/part-03.b64',
-            'source-archive/part-04a.b64',
-            'source-archive/part-04a-rest.b64',
-            'source-archive/part-04b.b64',
-            'source-archive/part-04c.b64',
-            'source-archive/part-05a.b64',
-            'source-archive/part-05a-rest.b64',
-            'source-archive/part-05b.b64',
-            'source-archive/part-05c.b64',
-            'source-archive/part-06a.b64',
-            'source-archive/part-06b.b64',
-            'source-archive/part-06c.b64'
-          )
-          $encoded = ($parts | ForEach-Object {
-            if (-not (Test-Path $_)) { throw "Missing source archive segment: $_" }
-            (Get-Content -LiteralPath $_ -Raw).Trim()
-          }) -join ''
-          if ($encoded.Length -ne 53244) { throw "Source archive text length is incorrect: $($encoded.Length)" }
-          $archiveBytes = [Convert]::FromBase64String($encoded)
-          $archivePath = Join-Path $PWD 'YTDownloaderPro_1.3.0_SelfUpdate_Source.zip'
-          [IO.File]::WriteAllBytes($archivePath, $archiveBytes)
-          if ((Get-Item $archivePath).Length -ne 39931) { throw "Reconstructed archive size is unexpected." }
+          $archivePath = 'YTDownloaderPro_1.3.0_SelfUpdate_Source.zip'
+          if (-not (Test-Path $archivePath)) { throw "The application source archive is missing." }
+          $expectedSha256 = '8787e351b0dfd8bb10f1860e7457bb855491e4607b8b805962889d9184549e98'
+          $actualSha256 = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualSha256 -ne $expectedSha256) { throw "Source archive SHA-256 verification failed." }
           Expand-Archive -LiteralPath $archivePath -DestinationPath "app-src" -Force
 
       - name: Validate release version
