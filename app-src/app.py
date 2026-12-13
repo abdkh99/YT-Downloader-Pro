@@ -47,7 +47,7 @@ TEXT = {
         "subtitle": "A clean, reliable YouTube downloader for Windows",
         "url_label": "VIDEO URL",
         "url_placeholder": "Paste a YouTube video link here…",
-        "metadata_wait": "Paste a video link. Available qualities will be detected automatically.",
+        "metadata_wait": "Paste a video link. We will scan it and list its actual available resolutions (1080p, 720p, etc.).",
         "metadata_scanning": "Reading available formats from YouTube…",
         "metadata_ready": "Available formats loaded",
         "metadata_failed": "Could not read available formats. Check the link and connection.",
@@ -74,6 +74,8 @@ TEXT = {
         "app_update_note": "This button updates the yt-dlp engine only. Use Update app to update YT Downloader Pro itself.",
         "app_updates": "Update app",
         "checking_app_updates": "Checking the official YT Downloader Pro release…",
+        "app_update_progress": "Downloading app update: {}% • {} / {}",
+        "quality_help": "Paste a video link first. Resolutions are detected from that video; only available heights are listed.",
         "app_up_to_date": "YT Downloader Pro is already up to date.",
         "app_update_available": "A newer stable version of YT Downloader Pro is available.",
         "app_update_confirm": "Download and install this verified app update now? The app will close and restart.",
@@ -145,7 +147,7 @@ TEXT = {
         "success_title": "Finished",
         "log_title": "ACTIVITY",
         "language": "العربية",
-        "stable_note": "Prefers direct H.264/MP4 streams. This is a compatibility preference, not a guarantee of internet stability.",
+        "stable_note": "Recommended: H.264 video in MP4 for broad player support. Some resolutions need FFmpeg to merge separate streams; this does not describe internet stability.",
         "audio_note": "Uses the best source audio before exporting to the selected format. Conversion requires FFmpeg.",
         "playlist_note": "Single videos only • Playlists are disabled",
         "ffmpeg_ok": "FFmpeg detected",
@@ -159,7 +161,7 @@ TEXT = {
         "subtitle": "أداة بسيطة وموثوقة لتنزيل فيديوهات YouTube على Windows",
         "url_label": "رابط الفيديو",
         "url_placeholder": "الصق رابط فيديو YouTube هنا…",
-        "metadata_wait": "الصق رابط الفيديو، وسيتم اكتشاف الجودات المتاحة تلقائياً.",
+        "metadata_wait": "الصق رابط الفيديو أولاً، وسنفحصه لعرض الدقات المتاحة فعلياً مثل 1080p و720p.",
         "metadata_scanning": "جارٍ قراءة الصيغ المتاحة من YouTube…",
         "metadata_ready": "تم تحميل الصيغ المتاحة",
         "metadata_failed": "تعذّر قراءة الصيغ المتاحة. تحقق من الرابط والاتصال.",
@@ -186,6 +188,8 @@ TEXT = {
         "app_update_note": "هذا الزر يحدّث محرك yt-dlp فقط. استخدم زر تحديث التطبيق لتحديث YT Downloader Pro نفسه.",
         "app_updates": "تحديث التطبيق",
         "checking_app_updates": "جارٍ فحص آخر إصدار رسمي من YT Downloader Pro…",
+        "app_update_progress": "جارٍ تنزيل تحديث التطبيق: {}٪ • {} / {}",
+        "quality_help": "الصق رابط الفيديو أولاً. يتم كشف الدقات من الفيديو نفسه، وتظهر الدقات المتاحة فقط.",
         "app_up_to_date": "تطبيق YT Downloader Pro لديك محدث إلى آخر إصدار.",
         "app_update_available": "يوجد إصدار مستقر أحدث من YT Downloader Pro.",
         "app_update_confirm": "هل تريد تنزيل هذا التحديث والتحقق منه وتثبيته الآن؟ سيُغلق التطبيق ثم يُعاد تشغيله.",
@@ -257,7 +261,7 @@ TEXT = {
         "success_title": "اكتمل",
         "log_title": "النشاط",
         "language": "English",
-        "stable_note": "يفضّل صيغ H.264/MP4 المباشرة والمتوافقة. هذا تفضيل للتوافق وليس ضماناً لاستقرار الإنترنت.",
+        "stable_note": "موصى به: فيديو H.264 داخل MP4 لتوافق واسع مع المشغلات. بعض الدقات تحتاج FFmpeg لدمج مساري الصوت والفيديو؛ وهذا لا يعني استقرار اتصال الإنترنت.",
         "audio_note": "يستخدم أفضل صوت أصلي متاح ثم يصدّره بالصيغة المحددة. التحويل يحتاج إلى FFmpeg.",
         "playlist_note": "فيديوهات فردية فقط • قوائم التشغيل معطّلة",
         "ffmpeg_ok": "تم العثور على FFmpeg",
@@ -601,6 +605,7 @@ class AppUpdateCheckWorker(QThread):
 
 class AppUpdateDownloadWorker(QThread):
     downloaded = Signal(str)
+    progress = Signal(int, int)
     failed = Signal(str)
 
     def __init__(self, release: dict[str, Any]):
@@ -609,7 +614,7 @@ class AppUpdateDownloadWorker(QThread):
 
     def run(self) -> None:
         try:
-            archive = download_verified_app_update(self.release)
+            archive = download_verified_app_update(self.release, self.progress.emit)
             self.downloaded.emit(str(archive))
         except Exception as exc:
             self.failed.emit(str(exc).strip()[-1200:] or exc.__class__.__name__)
@@ -751,6 +756,7 @@ class MainWindow(QMainWindow):
         self.video_quality_label = self._field_label()
         self.video_quality_combo = QComboBox()
         self.video_quality_combo.setMinimumHeight(44)
+        self.video_quality_combo.setToolTip(self.tr("quality_help"))
         self.video_quality_combo.currentIndexChanged.connect(self._update_video_controls)
         video_quality_col.addWidget(self.video_quality_label)
         video_quality_col.addWidget(self.video_quality_combo)
@@ -1000,6 +1006,7 @@ class MainWindow(QMainWindow):
         self.update_button.setText(self.tr("updates"))
         self.app_update_button.setText(self.tr("app_updates"))
         self.metadata_label.setText(self.tr("metadata_wait") if not self.media_info else self.tr("metadata_ready"))
+        self.video_quality_combo.setToolTip(self.tr("quality_help"))
         self._populate_combos()
         self._update_mode_ui()
         if not self.worker or not self.worker.isRunning():
@@ -1142,14 +1149,32 @@ class MainWindow(QMainWindow):
             }, reverse=True)
             for height in heights:
                 same_height = [item for item in matching if int(item.get("height") or 0) == height]
-                stable_count = sum(1 for item in same_height if is_stable_video_format(item))
-                total_count = len(same_height)
+                compatible = [item for item in same_height if is_stable_video_format(item)]
+                direct_count = sum(
+                    1 for item in compatible
+                    if str(item.get("acodec") or "none").lower() != "none"
+                )
+                merge_count = len(compatible) - direct_count
+                other_count = len(same_height) - len(compatible)
                 if self.language == "ar":
-                    availability = f"{stable_count} صيغة متوافقة من {total_count}" if stable_count else f"{total_count} صيغة • تحتاج وضع كل الصيغ"
-                    label = f"{height}p  •  {availability}"
+                    details = []
+                    if direct_count:
+                        details.append(f"{direct_count} مباشر MP4")
+                    if merge_count:
+                        details.append(f"{merge_count} يحتاج FFmpeg")
+                    if other_count:
+                        details.append(f"{other_count} صيغ أخرى")
+                    availability = " • ".join(details) if details else "لا توجد صيغة H.264 / MP4"
                 else:
-                    availability = f"{stable_count} compatible / {total_count}" if stable_count else f"{total_count} formats • All formats mode"
-                    label = f"{height}p  •  {availability}"
+                    details = []
+                    if direct_count:
+                        details.append(f"{direct_count} direct MP4")
+                    if merge_count:
+                        details.append(f"{merge_count} needs FFmpeg")
+                    if other_count:
+                        details.append(f"{other_count} other formats")
+                    availability = " • ".join(details) if details else "No H.264 / MP4 option"
+                label = f"{height}p  —  {availability}"
                 combo.addItem(label, f"height:{height}")
             if not heights:
                 combo.setToolTip(self.tr("no_formats"))
@@ -1192,7 +1217,7 @@ class MainWindow(QMainWindow):
             max_height = int(selected.split(":", 1)[1]) if str(selected).startswith("height:") else None
             candidates = [
                 item for item in all_video
-                if max_height is None or int(item.get("height") or 0) <= max_height
+                if max_height is None or int(item.get("height") or 0) == max_height
             ]
             stability = self.video_stability_combo.currentData() or "stable"
             preferred = [item for item in candidates if is_stable_video_format(item)] if stability == "stable" else candidates
@@ -1380,10 +1405,25 @@ class MainWindow(QMainWindow):
         self.status_label.setText(self.tr("downloading_app_update"))
         self.app_update_download_worker = AppUpdateDownloadWorker(release)
         self.app_update_download_worker.downloaded.connect(self._on_app_update_downloaded)
+        self.app_update_download_worker.progress.connect(self._on_app_update_progress)
         self.app_update_download_worker.failed.connect(self._on_app_update_failed)
         self.app_update_download_worker.finished.connect(lambda: self.app_update_button.setEnabled(True))
         self.app_update_download_worker.finished.connect(lambda: self.update_button.setEnabled(True))
         self.app_update_download_worker.start()
+
+    def _on_app_update_progress(self, downloaded: int, total: int) -> None:
+        if total <= 0:
+            self.progress_bar.setRange(0, 0)
+            self.progress_detail_label.setText(f"{downloaded / (1024 * 1024):.1f} MB")
+            return
+        percent = max(0, min(100, int(downloaded * 100 / total)))
+        self.progress_bar.setRange(0, 100)
+        self.progress_bar.setValue(percent)
+        downloaded_mb = downloaded / (1024 * 1024)
+        total_mb = total / (1024 * 1024)
+        self.progress_detail_label.setText(
+            self.tr("app_update_progress").format(percent, f"{downloaded_mb:.1f} MB", f"{total_mb:.1f} MB")
+        )
 
     def _on_app_update_downloaded(self, archive_name: str) -> None:
         archive = Path(archive_name)
@@ -1417,6 +1457,9 @@ class MainWindow(QMainWindow):
             self._on_app_update_failed(str(exc))
 
     def _on_app_update_failed(self, message: str) -> None:
+        self.progress_bar.setRange(0, 100)
+        self.progress_bar.setValue(0)
+        self.progress_detail_label.setText("0%")
         self.status_label.setText(self.tr("app_update_failed"))
         QMessageBox.critical(
             self, self.tr("error_title"), f"{self.tr('app_update_failed')}\n\n{message}"
