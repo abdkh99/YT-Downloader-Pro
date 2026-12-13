@@ -77,6 +77,7 @@ TEXT = {
         "app_update_progress": "Downloading app update: {}% • {} / {}",
         "quality_help": "Paste a video link first. Resolutions are detected from that video; only available heights are listed.",
         "quality_wait": "Paste a video link to load available resolutions…",
+        "audio_quality_wait": "Paste a video link to load audio quality options…",
         "app_up_to_date": "YT Downloader Pro is already up to date.",
         "app_update_available": "A newer stable version of YT Downloader Pro is available.",
         "app_update_confirm": "Download and install this verified app update now? The app will close and restart.",
@@ -192,6 +193,7 @@ TEXT = {
         "app_update_progress": "جارٍ تنزيل تحديث التطبيق: {}٪ • {} / {}",
         "quality_help": "الصق رابط الفيديو أولاً. يتم كشف الدقات من الفيديو نفسه، وتظهر الدقات المتاحة فقط.",
         "quality_wait": "الصق رابط فيديو لعرض الدقات المتاحة…",
+        "audio_quality_wait": "الصق رابط فيديو لعرض خيارات جودة الصوت…",
         "app_up_to_date": "تطبيق YT Downloader Pro لديك محدث إلى آخر إصدار.",
         "app_update_available": "يوجد إصدار مستقر أحدث من YT Downloader Pro.",
         "app_update_confirm": "هل تريد تنزيل هذا التحديث والتحقق منه وتثبيته الآن؟ سيُغلق التطبيق ثم يُعاد تشغيله.",
@@ -1023,6 +1025,7 @@ class MainWindow(QMainWindow):
         current_audio_format = self.audio_format_combo.currentData() or self.settings.get("audio_format", "mp3")
         current_stability = self.video_stability_combo.currentData() or self.settings.get("video_stability", "stable")
 
+        self.video_quality_combo.setToolTip(self.tr("quality_help"))
         self.video_quality_combo.blockSignals(True)
         self.video_quality_combo.clear()
         if self.media_info:
@@ -1055,7 +1058,7 @@ class MainWindow(QMainWindow):
             self._select_data(self.audio_quality_combo, current_audio if isinstance(current_audio, str) else "auto")
             self.audio_quality_combo.setEnabled(True)
         else:
-            self.audio_quality_combo.addItem(self.tr("quality_wait"), current_audio if isinstance(current_audio, str) else "auto")
+            self.audio_quality_combo.addItem(self.tr("audio_quality_wait"), current_audio if isinstance(current_audio, str) else "auto")
             self.audio_quality_combo.setEnabled(False)
         self.audio_quality_combo.blockSignals(False)
 
