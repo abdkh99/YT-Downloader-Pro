@@ -24,11 +24,11 @@ class AppUpdateVersionTests(unittest.TestCase):
 class AppUpdateMetadataTests(unittest.TestCase):
     def test_reads_latest_release_asset_digest(self):
         fake = {
-            "tag_name": "v1.4.1",
+            "tag_name": "v1.4.2",
             "draft": False,
             "prerelease": False,
             "published_at": "2026-12-13T10:00:00Z",
-            "html_url": "https://github.com/abdkh99/YT-Downloader-Pro/releases/tag/v1.4.1",
+            "html_url": "https://github.com/abdkh99/YT-Downloader-Pro/releases/tag/v1.4.2",
             "body": "Release notes",
             "assets": [{
                 "name": app_update.ASSET_NAME,
@@ -38,13 +38,13 @@ class AppUpdateMetadataTests(unittest.TestCase):
         }
         with patch.object(app_update, "_request", return_value=json.dumps(fake).encode()):
             result = app_update.check_latest_app_release()
-        self.assertEqual(result["version"], "1.4.1")
+        self.assertEqual(result["version"], "1.4.2")
         self.assertEqual(result["sha256"], "a" * 64)
         self.assertTrue(result["update_available"])
 
     def test_reads_checksum_asset_if_release_digest_missing(self):
         fake = {
-            "tag_name": "v1.4.1", "draft": False, "prerelease": False,
+            "tag_name": "v1.4.2", "draft": False, "prerelease": False,
             "assets": [
                 {"name": app_update.ASSET_NAME, "browser_download_url": "https://example.invalid/package.zip"},
                 {"name": app_update.CHECKSUM_NAME, "browser_download_url": "https://example.invalid/package.zip.sha256"},
@@ -56,13 +56,13 @@ class AppUpdateMetadataTests(unittest.TestCase):
         self.assertEqual(result["sha256"], digest)
 
     def test_rejects_prerelease_release(self):
-        fake = {"tag_name": "v1.4.1", "draft": False, "prerelease": True, "assets": []}
+        fake = {"tag_name": "v1.4.2", "draft": False, "prerelease": True, "assets": []}
         with patch.object(app_update, "_request", return_value=json.dumps(fake).encode()):
             with self.assertRaises(RuntimeError):
                 app_update.check_latest_app_release()
 
     def test_rejects_missing_package_asset(self):
-        fake = {"tag_name": "v1.4.1", "draft": False, "prerelease": False, "assets": []}
+        fake = {"tag_name": "v1.4.2", "draft": False, "prerelease": False, "assets": []}
         with patch.object(app_update, "_request", return_value=json.dumps(fake).encode()):
             with self.assertRaises(RuntimeError):
                 app_update.check_latest_app_release()
