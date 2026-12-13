@@ -172,7 +172,7 @@ def download_verified_app_update(
                 release["url"],
                 headers={"User-Agent": USER_AGENT, "Accept": "application/octet-stream"},
             )
-            with urllib.request.urlopen(request, timeout=90) as response:
+            with urllib.request.urlopen(request, timeout=240) as response:
                 try:
                     total = int(response.headers.get("Content-Length") or expected_size)
                 except (TypeError, ValueError):
