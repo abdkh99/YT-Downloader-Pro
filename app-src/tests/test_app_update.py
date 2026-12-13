@@ -36,6 +36,7 @@ class AppUpdateMetadataTests(unittest.TestCase):
             "assets": [{
                 "name": app_update.ASSET_NAME,
                 "browser_download_url": "https://github.com/example/package.zip",
+                "size": 150_000,
                 "digest": "sha256:" + "a" * 64,
             }],
         }
