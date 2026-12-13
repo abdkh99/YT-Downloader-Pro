@@ -1375,11 +1375,14 @@ class MainWindow(QMainWindow):
         if self.app_update_download_worker and self.app_update_download_worker.isRunning():
             return
         self.app_update_button.setEnabled(False)
+        self.update_button.setEnabled(False)
+        self.progress_bar.setRange(0, 0)
+        self.progress_detail_label.setText("…")
         self.status_label.setText(self.tr("checking_app_updates"))
         self.app_update_check_worker = AppUpdateCheckWorker()
         self.app_update_check_worker.checked.connect(self._on_app_update_checked)
         self.app_update_check_worker.failed.connect(self._on_app_update_failed)
-        self.app_update_check_worker.finished.connect(lambda: self.app_update_button.setEnabled(True))
+        self.app_update_check_worker.finished.connect(self._refresh_update_buttons)
         self.app_update_check_worker.start()
 
     def _on_app_update_checked(self, release: dict[str, Any]) -> None:
@@ -1423,9 +1426,27 @@ class MainWindow(QMainWindow):
         self.app_update_download_worker.downloaded.connect(self._on_app_update_downloaded)
         self.app_update_download_worker.progress.connect(self._on_app_update_progress)
         self.app_update_download_worker.failed.connect(self._on_app_update_failed)
-        self.app_update_download_worker.finished.connect(lambda: self.app_update_button.setEnabled(True))
-        self.app_update_download_worker.finished.connect(lambda: self.update_button.setEnabled(True))
+        self.app_update_download_worker.finished.connect(self._refresh_update_buttons)
+        self.progress_bar.setRange(0, 100)
+        self.progress_bar.setValue(0)
+        self.progress_detail_label.setText("0%")
         self.app_update_download_worker.start()
+
+    def _refresh_update_buttons(self) -> None:
+        """Keep both updater controls locked while either update path is active."""
+        workers = (
+            self.app_update_check_worker,
+            self.app_update_download_worker,
+            self.update_worker,
+            self.install_worker,
+        )
+        busy = any(worker is not None and worker.isRunning() for worker in workers)
+        self.app_update_button.setEnabled(not busy)
+        self.update_button.setEnabled(not busy)
+        if not busy and self.progress_bar.minimum() == self.progress_bar.maximum():
+            self.progress_bar.setRange(0, 100)
+            self.progress_bar.setValue(0)
+            self.progress_detail_label.setText("0%")
 
     def _on_app_update_progress(self, downloaded: int, total: int) -> None:
         if total <= 0:
@@ -1456,6 +1477,9 @@ class MainWindow(QMainWindow):
                 archive.unlink(missing_ok=True)
             except OSError:
                 pass
+            self.progress_bar.setRange(0, 100)
+            self.progress_bar.setValue(0)
+            self.progress_detail_label.setText("0%")
             self.status_label.setText(self.tr("ready"))
             return
         try:
@@ -1493,11 +1517,12 @@ class MainWindow(QMainWindow):
         if self.update_worker and self.update_worker.isRunning():
             return
         self.update_button.setEnabled(False)
+        self.app_update_button.setEnabled(False)
         self.status_label.setText(self.tr("checking_updates"))
         self.update_worker = UpdateCheckWorker()
         self.update_worker.checked.connect(self._on_update_checked)
         self.update_worker.failed.connect(self._on_update_failed)
-        self.update_worker.finished.connect(lambda: self.update_button.setEnabled(True))
+        self.update_worker.finished.connect(self._refresh_update_buttons)
         self.update_worker.start()
 
     def _release_verification_text(self, release: dict[str, Any]) -> str:
@@ -1544,7 +1569,7 @@ class MainWindow(QMainWindow):
         self.install_worker = UpdateInstallWorker(release)
         self.install_worker.installed.connect(self._on_engine_updated)
         self.install_worker.failed.connect(self._on_update_failed)
-        self.install_worker.finished.connect(lambda: self.update_button.setEnabled(True))
+        self.install_worker.finished.connect(self._refresh_update_buttons)
         self.install_worker.start()
 
     def _on_engine_updated(self, version: str) -> None:
