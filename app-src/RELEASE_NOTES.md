@@ -4,7 +4,7 @@
 - Redesigned the dark interface with a deeper navy / indigo palette, cleaner cards, and visible hover, focus, and pressed states.
 - Replaced raw video-format entries with a clear resolution selector: Best available plus only the resolutions detected for the current video (such as 1080p or 720p).
 - Added a separate format preference: Compatible H.264 / MP4 or All formats, including HLS / DASH.
-- The selected resolution is a maximum height; yt-dlp picks the best available video and audio streams up to that limit.
+- A selected resolution is an exact target height; the app does not silently substitute a lower resolution.
 - Compatibility information is shown separately from resolution so codec/player compatibility is not confused with internet stability.
 - Preserved Arabic / English, audio downloads, settings, progress reporting, download history, yt-dlp stable updates, and application self-updates.
 - Migrates existing 1.3.0 saved video-quality settings.
