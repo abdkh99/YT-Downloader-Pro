@@ -55,7 +55,7 @@ def is_stable_video_format(fmt: dict[str, Any]) -> bool:
 
 def build_video_selector(height: int | None, stability: str, ffmpeg_available: bool) -> str:
     """Build a yt-dlp selector with an optional maximum height."""
-    cap = f"[height<={int(height)}]" if height else ""
+    cap = f"[height={int(height)}]" if height else ""
     if stability == "all":
         return f"bv{cap}+ba/b{cap}" if ffmpeg_available else f"b{cap}"
 
