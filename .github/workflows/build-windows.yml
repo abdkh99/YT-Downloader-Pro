@@ -24,15 +24,12 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Verify and extract application source
+      - name: Verify source layout
         shell: pwsh
         run: |
-          $archivePath = 'YTDownloaderPro_1.4.0_Source.zip'
-          if (-not (Test-Path $archivePath)) { throw "The application source archive is missing." }
-          $expectedSha256 = '0f7e01ddc5dd93d2622184817dd26b460e342d11ce82bb4136ff4fe91cfcdba9'
-          $actualSha256 = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($actualSha256 -ne $expectedSha256) { throw "Source archive SHA-256 verification failed." }
-          Expand-Archive -LiteralPath $archivePath -DestinationPath "app-src" -Force
+          if (-not (Test-Path 'app-src/app.py')) { throw "app-src/app.py is missing." }
+          if (-not (Test-Path 'app-src/requirements.txt')) { throw "app-src/requirements.txt is missing." }
+          if (-not (Test-Path 'app-src/version.py')) { throw "app-src/version.py is missing." }
 
       - name: Validate release version
         if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.publish_stable_release)
@@ -54,14 +51,9 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Inspect extracted source and install dependencies
+      - name: Install dependencies
         shell: pwsh
         run: |
-          if (-not (Test-Path 'app-src\requirements.txt')) {
-            Write-Host "Extracted app-src contents:"
-            Get-ChildItem -LiteralPath 'app-src' -Force -Recurse | Select-Object -First 80 FullName
-            throw "requirements.txt was not found inside the extracted application source."
-          }
           Set-Location 'app-src'
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
@@ -82,7 +74,17 @@ jobs:
         shell: pwsh
         run: |
           Set-Location 'app-src'
-          cmd.exe /c build_windows.bat
+          pyinstaller --noconfirm --clean --windowed --onedir --name YTDownloaderPro app.py
+          if (Test-Path 'tools/yt-dlp.exe') { Copy-Item 'tools/yt-dlp.exe' 'dist/YTDownloaderPro/yt-dlp.exe' -Force }
+          if (Test-Path 'tools/yt-dlp_THIRD_PARTY_LICENSES.txt') { Copy-Item 'tools/yt-dlp_THIRD_PARTY_LICENSES.txt' 'dist/YTDownloaderPro/yt-dlp_THIRD_PARTY_LICENSES.txt' -Force }
+          $deno = (Get-Command deno).Source
+          Copy-Item $deno 'dist/YTDownloaderPro/deno.exe' -Force
+          Copy-Item 'README.md' 'dist/YTDownloaderPro/README.txt' -Force
+          if (Test-Path 'tools/ffmpeg.exe') { Copy-Item 'tools/ffmpeg.exe' 'dist/YTDownloaderPro/ffmpeg.exe' -Force }
+          if (Test-Path 'tools/ffprobe.exe') { Copy-Item 'tools/ffprobe.exe' 'dist/YTDownloaderPro/ffprobe.exe' -Force }
+          Compress-Archive -Path 'dist/YTDownloaderPro/*' -DestinationPath 'dist/YTDownloaderPro_Portable.zip' -Force
+          $hash = (Get-FileHash 'dist/YTDownloaderPro_Portable.zip' -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  YTDownloaderPro_Portable.zip" | Set-Content -Path 'dist/YTDownloaderPro_Portable.zip.sha256' -Encoding ascii
 
       - name: Upload portable package artifact
         uses: actions/upload-artifact@v4
