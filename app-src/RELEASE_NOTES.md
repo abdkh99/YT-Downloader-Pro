@@ -15,3 +15,12 @@
 - Separate video/audio streams require FFmpeg. Without FFmpeg, the app uses a progressive stream where possible or explains what is missing.
 - All formats may include HLS / DASH streams or codecs with varying device compatibility.
 - Download only content you own or are authorized to download. DRM and access restrictions are not bypassed.
+
+# YT Downloader Pro 1.4.1
+
+## Self-update reliability fixes
+- Launches the external Windows installer from the per-user update cache, never from inside the application folder that it must replace.
+- Keeps installer standard handles detached from the closing GUI process.
+- Shows a Windows error dialog if the background installation fails and includes the log location.
+- Attempts to restore the previous application folder if installing or restarting the new executable fails.
+- Adds automated tests for the updater process working directory and failure-reporting safeguards.

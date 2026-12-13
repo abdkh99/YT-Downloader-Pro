@@ -24,11 +24,11 @@ class AppUpdateVersionTests(unittest.TestCase):
 class AppUpdateMetadataTests(unittest.TestCase):
     def test_reads_latest_release_asset_digest(self):
         fake = {
-            "tag_name": "v1.4.1",
+            "tag_name": "v1.4.2",
             "draft": False,
             "prerelease": False,
             "published_at": "2026-12-13T10:00:00Z",
-            "html_url": "https://github.com/abdkh99/YT-Downloader-Pro/releases/tag/v1.4.1",
+            "html_url": "https://github.com/abdkh99/YT-Downloader-Pro/releases/tag/v1.4.2",
             "body": "Release notes",
             "assets": [{
                 "name": app_update.ASSET_NAME,
@@ -38,13 +38,13 @@ class AppUpdateMetadataTests(unittest.TestCase):
         }
         with patch.object(app_update, "_request", return_value=json.dumps(fake).encode()):
             result = app_update.check_latest_app_release()
-        self.assertEqual(result["version"], "1.4.1")
+        self.assertEqual(result["version"], "1.4.2")
         self.assertEqual(result["sha256"], "a" * 64)
         self.assertTrue(result["update_available"])
 
     def test_reads_checksum_asset_if_release_digest_missing(self):
         fake = {
-            "tag_name": "v1.4.1", "draft": False, "prerelease": False,
+            "tag_name": "v1.4.2", "draft": False, "prerelease": False,
             "assets": [
                 {"name": app_update.ASSET_NAME, "browser_download_url": "https://example.invalid/package.zip"},
                 {"name": app_update.CHECKSUM_NAME, "browser_download_url": "https://example.invalid/package.zip.sha256"},
@@ -56,13 +56,13 @@ class AppUpdateMetadataTests(unittest.TestCase):
         self.assertEqual(result["sha256"], digest)
 
     def test_rejects_prerelease_release(self):
-        fake = {"tag_name": "v1.4.1", "draft": False, "prerelease": True, "assets": []}
+        fake = {"tag_name": "v1.4.2", "draft": False, "prerelease": True, "assets": []}
         with patch.object(app_update, "_request", return_value=json.dumps(fake).encode()):
             with self.assertRaises(RuntimeError):
                 app_update.check_latest_app_release()
 
     def test_rejects_missing_package_asset(self):
-        fake = {"tag_name": "v1.4.1", "draft": False, "prerelease": False, "assets": []}
+        fake = {"tag_name": "v1.4.2", "draft": False, "prerelease": False, "assets": []}
         with patch.object(app_update, "_request", return_value=json.dumps(fake).encode()):
             with self.assertRaises(RuntimeError):
                 app_update.check_latest_app_release()
@@ -93,6 +93,35 @@ class AppUpdateArchiveTests(unittest.TestCase):
                 archive.writestr("README.txt", "readme")
             with self.assertRaises(RuntimeError):
                 app_update._validate_archive(path)
+
+
+class AppUpdateInstallerLaunchTests(unittest.TestCase):
+    def test_powershell_helper_uses_working_directory_outside_install_dir(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            local_app_data = root / "LocalAppData"
+            install_dir = root / "YTDownloaderPro"
+            local_app_data.mkdir()
+            install_dir.mkdir()
+            archive = root / "update.zip"
+            archive.write_bytes(b"placeholder")
+
+            with patch.dict(app_update.os.environ, {"LOCALAPPDATA": str(local_app_data)}):
+                with patch.object(app_update, "_is_windows", return_value=True):
+                    with patch.object(app_update.subprocess, "Popen") as popen:
+                        app_update.launch_update_installer(archive, install_dir, 1234)
+
+            kwargs = popen.call_args.kwargs
+            self.assertEqual(kwargs["cwd"], str(local_app_data / "YTDownloaderPro" / "updates"))
+            self.assertNotEqual(Path(kwargs["cwd"]).resolve(), install_dir.resolve())
+            self.assertIs(kwargs["stdin"], app_update.subprocess.DEVNULL)
+            self.assertIs(kwargs["stdout"], app_update.subprocess.DEVNULL)
+            self.assertIs(kwargs["stderr"], app_update.subprocess.DEVNULL)
+
+    def test_powershell_installer_reports_failure_and_attempts_rollback(self):
+        self.assertIn("YT Downloader Pro - Update failed", app_update.POWERSHELL_INSTALLER)
+        self.assertIn("Previous application restored after update failure.", app_update.POWERSHELL_INSTALLER)
+        self.assertIn("Update log:", app_update.POWERSHELL_INSTALLER)
 
 
 if __name__ == "__main__":
