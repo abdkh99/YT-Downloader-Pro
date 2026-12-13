@@ -58,6 +58,12 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
 
+      - name: Compile Python source
+        shell: pwsh
+        run: |
+          Set-Location 'app-src'
+          python -m compileall -q .
+
       - name: Run tests
         shell: pwsh
         run: |
@@ -75,6 +81,7 @@ jobs:
         run: |
           Set-Location 'app-src'
           pyinstaller --noconfirm --clean --windowed --onedir --name YTDownloaderPro app.py
+          if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed with exit code $LASTEXITCODE" }
           if (Test-Path 'tools/yt-dlp.exe') { Copy-Item 'tools/yt-dlp.exe' 'dist/YTDownloaderPro/yt-dlp.exe' -Force }
           if (Test-Path 'tools/yt-dlp_THIRD_PARTY_LICENSES.txt') { Copy-Item 'tools/yt-dlp_THIRD_PARTY_LICENSES.txt' 'dist/YTDownloaderPro/yt-dlp_THIRD_PARTY_LICENSES.txt' -Force }
           $deno = (Get-Command deno).Source
