@@ -1146,10 +1146,10 @@ class MainWindow(QMainWindow):
                 total_count = len(same_height)
                 if self.language == "ar":
                     availability = f"{stable_count} صيغة متوافقة من {total_count}" if stable_count else f"{total_count} صيغة • تحتاج وضع كل الصيغ"
-                    label = f"حتى {height}p  •  {availability}"
+                    label = f"{height}p  •  {availability}"
                 else:
                     availability = f"{stable_count} compatible / {total_count}" if stable_count else f"{total_count} formats • All formats mode"
-                    label = f"Up to {height}p  •  {availability}"
+                    label = f"{height}p  •  {availability}"
                 combo.addItem(label, f"height:{height}")
             if not heights:
                 combo.setToolTip(self.tr("no_formats"))
@@ -1611,7 +1611,7 @@ class MainWindow(QMainWindow):
             video_candidates = [
                 item for item in (self.media_info.get("formats") or [])
                 if isinstance(item, dict) and is_video_format(item)
-                and (max_height is None or int(item.get("height") or 0) <= max_height)
+                and (max_height is None or int(item.get("height") or 0) == max_height)
             ]
             stability = options.get("video_stability", "stable")
             if stability == "stable":
