@@ -22,13 +22,35 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Extract application source
+      - name: Reassemble and extract application source
         shell: pwsh
         run: |
-          if (-not (Test-Path "YTDownloaderPro_1.3.0_SelfUpdate_Source.zip")) {
-            throw "The source archive is missing from the repository."
-          }
-          Expand-Archive -LiteralPath "YTDownloaderPro_1.3.0_SelfUpdate_Source.zip" -DestinationPath "app-src" -Force
+          $parts = @(
+            'source-archive/part-01.b64',
+            'source-archive/part-02.b64',
+            'source-archive/part-03.b64',
+            'source-archive/part-04a.b64',
+            'source-archive/part-04a-rest.b64',
+            'source-archive/part-04b.b64',
+            'source-archive/part-04c.b64',
+            'source-archive/part-05a.b64',
+            'source-archive/part-05a-rest.b64',
+            'source-archive/part-05b.b64',
+            'source-archive/part-05c.b64',
+            'source-archive/part-06a.b64',
+            'source-archive/part-06b.b64',
+            'source-archive/part-06c.b64'
+          )
+          $encoded = ($parts | ForEach-Object {
+            if (-not (Test-Path $_)) { throw "Missing source archive segment: $_" }
+            (Get-Content -LiteralPath $_ -Raw).Trim()
+          }) -join ''
+          if ($encoded.Length -ne 53244) { throw "Source archive text length is incorrect: $($encoded.Length)" }
+          $archiveBytes = [Convert]::FromBase64String($encoded)
+          $archivePath = Join-Path $PWD 'YTDownloaderPro_1.3.0_SelfUpdate_Source.zip'
+          [IO.File]::WriteAllBytes($archivePath, $archiveBytes)
+          if ((Get-Item $archivePath).Length -ne 39933) { throw "Reconstructed archive size is unexpected." }
+          Expand-Archive -LiteralPath $archivePath -DestinationPath "app-src" -Force
 
       - name: Validate release version
         if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.publish_stable_release)
