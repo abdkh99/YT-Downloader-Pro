@@ -9,6 +9,8 @@ on:
         type: boolean
         default: false
   push:
+    branches:
+      - "feature/**"
     tags:
       - 'v*.*.*'
 
@@ -25,9 +27,9 @@ jobs:
       - name: Verify and extract application source
         shell: pwsh
         run: |
-          $archivePath = 'YTDownloaderPro_1.3.0_SelfUpdate_Source.zip'
+          $archivePath = 'YTDownloaderPro_1.4.0_Source.zip'
           if (-not (Test-Path $archivePath)) { throw "The application source archive is missing." }
-          $expectedSha256 = '8787e351b0dfd8bb10f1860e7457bb855491e4607b8b805962889d9184549e98'
+          $expectedSha256 = '0f7e01ddc5dd93d2622184817dd26b460e342d11ce82bb4136ff4fe91cfcdba9'
           $actualSha256 = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($actualSha256 -ne $expectedSha256) { throw "Source archive SHA-256 verification failed." }
           Expand-Archive -LiteralPath $archivePath -DestinationPath "app-src" -Force
@@ -40,9 +42,7 @@ jobs:
           if ($versionText -notmatch 'APP_VERSION\s*=\s*"([0-9]+\.[0-9]+\.[0-9]+)"') { throw "Could not read APP_VERSION from version.py" }
           $sourceVersion = $Matches[1]
           if ($env:GITHUB_REF_TYPE -eq 'tag') { $tag = $env:GITHUB_REF_NAME } else { $tag = "v$sourceVersion" }
-          if ($tag -ne "v$sourceVersion") {
-            throw "Release tag $tag does not match version.py ($sourceVersion). Update the source archive or the tag."
-          }
+          if ($tag -ne "v$sourceVersion") { throw "Release tag $tag does not match version.py ($sourceVersion)." }
 
       - name: Set up Deno
         uses: denoland/setup-deno@v2
