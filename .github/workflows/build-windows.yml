@@ -54,24 +54,35 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install dependencies
-        working-directory: app-src
+      - name: Inspect extracted source and install dependencies
+        shell: pwsh
         run: |
+          if (-not (Test-Path 'app-src\requirements.txt')) {
+            Write-Host "Extracted app-src contents:"
+            Get-ChildItem -LiteralPath 'app-src' -Force -Recurse | Select-Object -First 80 FullName
+            throw "requirements.txt was not found inside the extracted application source."
+          }
+          Set-Location 'app-src'
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
 
       - name: Run tests
-        working-directory: app-src
-        run: python -m unittest discover -s tests -v
+        shell: pwsh
+        run: |
+          Set-Location 'app-src'
+          python -m unittest discover -s tests -v
 
       - name: Download verified yt-dlp stable binary
-        working-directory: app-src
-        run: python download_ytdlp_stable.py
+        shell: pwsh
+        run: |
+          Set-Location 'app-src'
+          python download_ytdlp_stable.py
 
       - name: Build application
-        working-directory: app-src
-        shell: cmd
-        run: build_windows.bat
+        shell: pwsh
+        run: |
+          Set-Location 'app-src'
+          cmd.exe /c build_windows.bat
 
       - name: Upload portable package artifact
         uses: actions/upload-artifact@v4
