@@ -76,6 +76,7 @@ TEXT = {
         "checking_app_updates": "Checking the official YT Downloader Pro release…",
         "app_update_progress": "Downloading app update: {}% • {} / {}",
         "quality_help": "Paste a video link first. Resolutions are detected from that video; only available heights are listed.",
+        "quality_wait": "Paste a video link to load available resolutions…",
         "app_up_to_date": "YT Downloader Pro is already up to date.",
         "app_update_available": "A newer stable version of YT Downloader Pro is available.",
         "app_update_confirm": "Download and install this verified app update now? The app will close and restart.",
@@ -94,7 +95,7 @@ TEXT = {
         "mode_label": "DOWNLOAD TYPE",
         "video": "Video",
         "audio": "Audio",
-        "quality": "QUALITY",
+        "quality": "VIDEO RESOLUTION",
         "video_quality": "Best Stable (H.264 / MP4)",
         "best_available": "Best Available",
         "2160": "Up to 2160p (4K)",
@@ -190,6 +191,7 @@ TEXT = {
         "checking_app_updates": "جارٍ فحص آخر إصدار رسمي من YT Downloader Pro…",
         "app_update_progress": "جارٍ تنزيل تحديث التطبيق: {}٪ • {} / {}",
         "quality_help": "الصق رابط الفيديو أولاً. يتم كشف الدقات من الفيديو نفسه، وتظهر الدقات المتاحة فقط.",
+        "quality_wait": "الصق رابط فيديو لعرض الدقات المتاحة…",
         "app_up_to_date": "تطبيق YT Downloader Pro لديك محدث إلى آخر إصدار.",
         "app_update_available": "يوجد إصدار مستقر أحدث من YT Downloader Pro.",
         "app_update_confirm": "هل تريد تنزيل هذا التحديث والتحقق منه وتثبيته الآن؟ سيُغلق التطبيق ثم يُعاد تشغيله.",
@@ -208,7 +210,7 @@ TEXT = {
         "mode_label": "نوع التنزيل",
         "video": "فيديو",
         "audio": "صوت",
-        "quality": "الجودة",
+        "quality": "دقة الفيديو",
         "video_quality": "أفضل جودة مستقرة (H.264 / MP4)",
         "best_available": "أفضل جودة متاحة",
         "2160": "حتى 2160p (4K)",
@@ -1023,8 +1025,13 @@ class MainWindow(QMainWindow):
 
         self.video_quality_combo.blockSignals(True)
         self.video_quality_combo.clear()
-        self.video_quality_combo.addItem(self.tr("resolution_best"), "best")
-        self._select_data(self.video_quality_combo, current_video if isinstance(current_video, str) else "best")
+        if self.media_info:
+            self.video_quality_combo.addItem(self.tr("resolution_best"), "best")
+            self._select_data(self.video_quality_combo, current_video if isinstance(current_video, str) else "best")
+            self.video_quality_combo.setEnabled(True)
+        else:
+            self.video_quality_combo.addItem(self.tr("quality_wait"), current_video if isinstance(current_video, str) else "best")
+            self.video_quality_combo.setEnabled(False)
         self.video_quality_combo.blockSignals(False)
 
         self.video_container_combo.blockSignals(True)
@@ -1043,8 +1050,13 @@ class MainWindow(QMainWindow):
 
         self.audio_quality_combo.blockSignals(True)
         self.audio_quality_combo.clear()
-        self.audio_quality_combo.addItem(self.tr("audio_auto"), "auto")
-        self._select_data(self.audio_quality_combo, current_audio if isinstance(current_audio, str) else "auto")
+        if self.media_info:
+            self.audio_quality_combo.addItem(self.tr("audio_auto"), "auto")
+            self._select_data(self.audio_quality_combo, current_audio if isinstance(current_audio, str) else "auto")
+            self.audio_quality_combo.setEnabled(True)
+        else:
+            self.audio_quality_combo.addItem(self.tr("quality_wait"), current_audio if isinstance(current_audio, str) else "auto")
+            self.audio_quality_combo.setEnabled(False)
         self.audio_quality_combo.blockSignals(False)
 
         self.audio_format_combo.blockSignals(True)
@@ -1132,6 +1144,8 @@ class MainWindow(QMainWindow):
             return
         combo = self.video_quality_combo if media_mode == "video" else self.audio_quality_combo
         previous = combo.currentData()
+        if previous is None:
+            previous = self.settings.get("video_quality" if media_mode == "video" else "audio_quality", "best" if media_mode == "video" else "auto")
         combo.blockSignals(True)
         combo.clear()
 
