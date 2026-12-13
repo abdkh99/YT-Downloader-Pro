@@ -19,7 +19,7 @@
 # YT Downloader Pro 1.4.1
 
 ## Self-update reliability fixes
-- Launches the external Windows installer from the per-user update cache, never from inside the application folder that it must replace.
+- Keeps the downloaded update, PowerShell helper, and update log in a separate per-user cache outside the portable application folder.
 - Keeps installer standard handles detached from the closing GUI process.
 - Shows a Windows error dialog if the background installation fails and includes the log location.
 - Attempts to restore the previous application folder if installing or restarting the new executable fails.

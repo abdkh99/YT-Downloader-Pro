@@ -122,10 +122,15 @@ def _validate_archive(path: Path) -> None:
         raise RuntimeError("The downloaded app update is not a valid ZIP archive.") from exc
 
 
+def update_cache_directory() -> Path:
+    """Return a per-user cache kept separate from the portable install directory."""
+    base = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
+    return base / "YTDownloaderPro-UpdateCache" / "updates"
+
+
 def download_verified_app_update(release: dict[str, Any]) -> Path:
     """Download to the user's local update cache and verify the exact release hash."""
-    base = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
-    cache = base / "YTDownloaderPro" / "updates"
+    cache = update_cache_directory()
     cache.mkdir(parents=True, exist_ok=True)
     destination = cache / f"YTDownloaderPro-{release['version']}.zip"
     temporary = destination.with_suffix(destination.suffix + ".part")
@@ -160,7 +165,7 @@ POWERSHELL_INSTALLER = r'''param(
     [Parameter(Mandatory=$true)][string]$AppExe
 )
 $ErrorActionPreference = 'Stop'
-$logRoot = Join-Path $env:LOCALAPPDATA 'YTDownloaderPro'
+$logRoot = Join-Path $env:LOCALAPPDATA 'YTDownloaderPro-UpdateCache'
 New-Item -ItemType Directory -Force -Path $logRoot | Out-Null
 $logFile = Join-Path $logRoot 'app-update.log'
 function Write-Log([string]$Message) { Add-Content -Path $logFile -Value ((Get-Date -Format o) + ' ' + $Message) }
@@ -242,8 +247,16 @@ def launch_update_installer(archive_path: Path, install_dir: Path, wait_pid: int
     """Launch an external helper that waits for this process and applies the update."""
     if not _is_windows():
         raise RuntimeError("Self-updating the portable app is supported only on Windows.")
-    script_dir = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / "YTDownloaderPro" / "updates"
+    script_dir = update_cache_directory()
     script_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        script_dir.resolve().relative_to(install_dir.resolve())
+    except ValueError:
+        pass
+    else:
+        raise RuntimeError(
+            "The update cache is inside the application folder. Move the portable app to a separate folder and retry."
+        )
     script_path = script_dir / "apply_app_update.ps1"
     script_path.write_text(POWERSHELL_INSTALLER, encoding="utf-8-sig")
     powershell = os.environ.get("SystemRoot", r"C:\Windows") + r"\System32\WindowsPowerShell\v1.0\powershell.exe"

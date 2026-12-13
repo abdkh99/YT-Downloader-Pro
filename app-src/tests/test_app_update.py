@@ -96,6 +96,14 @@ class AppUpdateArchiveTests(unittest.TestCase):
 
 
 class AppUpdateInstallerLaunchTests(unittest.TestCase):
+    def test_update_cache_is_separate_from_legacy_app_folder(self):
+        with tempfile.TemporaryDirectory() as directory:
+            local_app_data = Path(directory) / "LocalAppData"
+            with patch.dict(app_update.os.environ, {"LOCALAPPDATA": str(local_app_data)}):
+                cache = app_update.update_cache_directory()
+            self.assertEqual(cache, local_app_data / "YTDownloaderPro-UpdateCache" / "updates")
+            self.assertFalse(cache.is_relative_to(local_app_data / "YTDownloaderPro"))
+
     def test_powershell_helper_uses_working_directory_outside_install_dir(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -112,7 +120,7 @@ class AppUpdateInstallerLaunchTests(unittest.TestCase):
                         app_update.launch_update_installer(archive, install_dir, 1234)
 
             kwargs = popen.call_args.kwargs
-            self.assertEqual(kwargs["cwd"], str(local_app_data / "YTDownloaderPro" / "updates"))
+            self.assertEqual(kwargs["cwd"], str(local_app_data / "YTDownloaderPro-UpdateCache" / "updates"))
             self.assertNotEqual(Path(kwargs["cwd"]).resolve(), install_dir.resolve())
             self.assertIs(kwargs["stdin"], app_update.subprocess.DEVNULL)
             self.assertIs(kwargs["stdout"], app_update.subprocess.DEVNULL)
