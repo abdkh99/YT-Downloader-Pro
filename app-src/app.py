@@ -145,7 +145,7 @@ TEXT = {
         "success_title": "Finished",
         "log_title": "ACTIVITY",
         "language": "العربية",
-        "stable_note": "Prefers direct H.264/MP4 streams. This is a compatibility preference, not a guarantee of internet stability."
+        "stable_note": "Prefers direct H.264/MP4 streams. This is a compatibility preference, not a guarantee of internet stability.",
         "audio_note": "Uses the best source audio before exporting to the selected format. Conversion requires FFmpeg.",
         "playlist_note": "Single videos only • Playlists are disabled",
         "ffmpeg_ok": "FFmpeg detected",
@@ -257,7 +257,7 @@ TEXT = {
         "success_title": "اكتمل",
         "log_title": "النشاط",
         "language": "English",
-        "stable_note": "يفضّل صيغ H.264/MP4 المباشرة والمتوافقة. هذا تفضيل للتوافق وليس ضماناً لاستقرار الإنترنت."
+        "stable_note": "يفضّل صيغ H.264/MP4 المباشرة والمتوافقة. هذا تفضيل للتوافق وليس ضماناً لاستقرار الإنترنت.",
         "audio_note": "يستخدم أفضل صوت أصلي متاح ثم يصدّره بالصيغة المحددة. التحويل يحتاج إلى FFmpeg.",
         "playlist_note": "فيديوهات فردية فقط • قوائم التشغيل معطّلة",
         "ffmpeg_ok": "تم العثور على FFmpeg",
