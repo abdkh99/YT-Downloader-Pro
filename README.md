@@ -1,40 +1,19 @@
 # YT Downloader Pro
 
-Public source repository for the Windows portable desktop app.
+Windows 10 / 11 x64 portable desktop application.
 
-## Source package
+## Version 1.4.0 — development branch
+The updated release is prepared on `feature/ui-resolution-redesign-1.4.0`; v1.3.0 remains the current published release until the Windows build and tests pass.
 
-Download or inspect `YTDownloaderPro_1.3.0_SelfUpdate_Source.zip` in the repository root. It contains the full Python project, UI, downloader integration, updater, tests, and Windows build script. Its SHA-256 is checked by the release workflow before extraction.
+## What's changing
+- Refreshed dark navy / indigo interface with card, button, input, and dropdown hover states.
+- The video quality menu now shows Best available and only resolutions detected for the current video (for example 1080p and 720p).
+- A separate preference lets you choose Compatible H.264 / MP4 or All formats (including HLS / DASH).
+- Resolution selection and format preference are independent.
+- Existing bilingual UI, audio mode, settings, progress display, history, stable yt-dlp updater, and app self-updater are preserved.
 
-## Automated Windows builds
+## Source and build
+The editable Python source is in `app-src/`. GitHub Actions verifies the source layout, installs dependencies, runs tests, downloads and verifies the official stable yt-dlp binary, builds the Windows Portable ZIP, and publishes a release only from a matching `vX.Y.Z` tag or a manual release run.
 
-GitHub Actions runs on version tags matching `vX.Y.Z` and can also be started manually from **Actions → Build and publish Windows Portable**.
-
-The release workflow:
-1. Checks the source ZIP against its pinned SHA-256.
-2. Installs Python dependencies and Deno.
-3. Runs the unit tests.
-4. Downloads the official stable yt-dlp Windows binary and verifies its SHA-256.
-5. Builds the Windows portable folder and ZIP.
-6. Publishes `YTDownloaderPro_Portable.zip` and its SHA-256 checksum as a GitHub Release.
-
-## Publishing a new stable app version
-
-1. Download and extract the source ZIP.
-2. Update `APP_VERSION` in `version.py`.
-3. Update `RELEASE_NOTES.md`.
-4. Build a fresh source ZIP, upload it to the repository root replacing the previous ZIP, and update the source SHA-256 in the workflow.
-5. Push a tag that exactly matches the version, for example `v1.3.1`.
-
-The app's **Update app** action checks the latest stable GitHub Release in this repository, verifies the portable package checksum, validates the ZIP, then installs it with a backup/rollback step. The app updater accepts stable releases only.
-
-## Releases and artifacts
-
-- Repository: `abdkh99/YT-Downloader-Pro`
-- Windows 10/11 x64
-- GitHub Actions build artifacts are available for 30 days.
-- Stable GitHub Releases are persistent and are the source used by the app updater.
-
-## Use
-
-Only download videos you own or are authorized to download. This tool does not bypass DRM or access restrictions.
+## Responsible use
+Only download videos you own or are authorized to download. DRM and access restrictions are not bypassed.

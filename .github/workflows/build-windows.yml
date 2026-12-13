@@ -9,6 +9,8 @@ on:
         type: boolean
         default: false
   push:
+    branches:
+      - "feature/**"
     tags:
       - 'v*.*.*'
 
@@ -22,15 +24,12 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Verify and extract application source
+      - name: Verify source layout
         shell: pwsh
         run: |
-          $archivePath = 'YTDownloaderPro_1.3.0_SelfUpdate_Source.zip'
-          if (-not (Test-Path $archivePath)) { throw "The application source archive is missing." }
-          $expectedSha256 = '8787e351b0dfd8bb10f1860e7457bb855491e4607b8b805962889d9184549e98'
-          $actualSha256 = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($actualSha256 -ne $expectedSha256) { throw "Source archive SHA-256 verification failed." }
-          Expand-Archive -LiteralPath $archivePath -DestinationPath "app-src" -Force
+          if (-not (Test-Path 'app-src/app.py')) { throw "app-src/app.py is missing." }
+          if (-not (Test-Path 'app-src/requirements.txt')) { throw "app-src/requirements.txt is missing." }
+          if (-not (Test-Path 'app-src/version.py')) { throw "app-src/version.py is missing." }
 
       - name: Validate release version
         if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.publish_stable_release)
@@ -40,9 +39,7 @@ jobs:
           if ($versionText -notmatch 'APP_VERSION\s*=\s*"([0-9]+\.[0-9]+\.[0-9]+)"') { throw "Could not read APP_VERSION from version.py" }
           $sourceVersion = $Matches[1]
           if ($env:GITHUB_REF_TYPE -eq 'tag') { $tag = $env:GITHUB_REF_NAME } else { $tag = "v$sourceVersion" }
-          if ($tag -ne "v$sourceVersion") {
-            throw "Release tag $tag does not match version.py ($sourceVersion). Update the source archive or the tag."
-          }
+          if ($tag -ne "v$sourceVersion") { throw "Release tag $tag does not match version.py ($sourceVersion)." }
 
       - name: Set up Deno
         uses: denoland/setup-deno@v2
@@ -53,27 +50,48 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-          cache: 'pip'
-          cache-dependency-path: app-src/requirements.txt
 
       - name: Install dependencies
-        working-directory: app-src
+        shell: pwsh
         run: |
+          Set-Location 'app-src'
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
 
+      - name: Compile Python source
+        shell: pwsh
+        run: |
+          Set-Location 'app-src'
+          python -m compileall -q .
+
       - name: Run tests
-        working-directory: app-src
-        run: python -m unittest discover -s tests -v
+        shell: pwsh
+        run: |
+          Set-Location 'app-src'
+          python -m unittest discover -s tests -v
 
       - name: Download verified yt-dlp stable binary
-        working-directory: app-src
-        run: python download_ytdlp_stable.py
+        shell: pwsh
+        run: |
+          Set-Location 'app-src'
+          python download_ytdlp_stable.py
 
       - name: Build application
-        working-directory: app-src
-        shell: cmd
-        run: build_windows.bat
+        shell: pwsh
+        run: |
+          Set-Location 'app-src'
+          pyinstaller --noconfirm --clean --windowed --onedir --name YTDownloaderPro app.py
+          if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed with exit code $LASTEXITCODE" }
+          if (Test-Path 'tools/yt-dlp.exe') { Copy-Item 'tools/yt-dlp.exe' 'dist/YTDownloaderPro/yt-dlp.exe' -Force }
+          if (Test-Path 'tools/yt-dlp_THIRD_PARTY_LICENSES.txt') { Copy-Item 'tools/yt-dlp_THIRD_PARTY_LICENSES.txt' 'dist/YTDownloaderPro/yt-dlp_THIRD_PARTY_LICENSES.txt' -Force }
+          $deno = (Get-Command deno).Source
+          Copy-Item $deno 'dist/YTDownloaderPro/deno.exe' -Force
+          Copy-Item 'README.md' 'dist/YTDownloaderPro/README.txt' -Force
+          if (Test-Path 'tools/ffmpeg.exe') { Copy-Item 'tools/ffmpeg.exe' 'dist/YTDownloaderPro/ffmpeg.exe' -Force }
+          if (Test-Path 'tools/ffprobe.exe') { Copy-Item 'tools/ffprobe.exe' 'dist/YTDownloaderPro/ffprobe.exe' -Force }
+          Compress-Archive -Path 'dist/YTDownloaderPro/*' -DestinationPath 'dist/YTDownloaderPro_Portable.zip' -Force
+          $hash = (Get-FileHash 'dist/YTDownloaderPro_Portable.zip' -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  YTDownloaderPro_Portable.zip" | Set-Content -Path 'dist/YTDownloaderPro_Portable.zip.sha256' -Encoding ascii
 
       - name: Upload portable package artifact
         uses: actions/upload-artifact@v4
