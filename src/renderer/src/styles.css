@@ -1,0 +1,41 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Colour tokens as space-separated RGB so Tailwind can apply opacity. */
+:root {
+  --bg: 244 245 247;
+  --surface: 255 255 255;
+  --raised: 238 240 244;
+  --line: 216 221 229;
+  --fg: 21 25 33;
+  --muted: 98 108 124;
+  --accent: 30 96 232;
+  --accent-fg: 255 255 255;
+  --ok: 22 138 84;
+  --warn: 176 112 8;
+  --bad: 200 48 48;
+  color-scheme: light;
+}
+.dark {
+  --bg: 14 17 22;
+  --surface: 20 24 31;
+  --raised: 29 34 43;
+  --line: 42 49 61;
+  --fg: 229 232 238;
+  --muted: 138 148 164;
+  --accent: 88 148 255;
+  --accent-fg: 8 14 28;
+  --ok: 84 204 140;
+  --warn: 232 178 72;
+  --bad: 255 112 112;
+  color-scheme: dark;
+}
+
+html, body, #root { height: 100%; }
+body { @apply bg-bg text-fg font-sans text-[13.5px] antialiased; margin: 0; overflow: hidden; }
+.num { font-variant-numeric: tabular-nums; }
+*:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 1px; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: rgb(var(--line)); border-radius: 8px; border: 2px solid rgb(var(--bg)); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

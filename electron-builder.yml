@@ -1,0 +1,33 @@
+appId: com.personal.mediadock
+productName: MediaDock
+directories:
+  buildResources: build
+  output: release
+files:
+  - out/**/*
+  - package.json
+asarUnpack:
+  - node_modules/better-sqlite3/**/*
+# yt-dlp / ffmpeg / deno live outside app.asar so they can be spawned.
+extraResources:
+  - from: resources/binaries
+    to: binaries
+    filter:
+      - "*.exe"
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  # icon: build/icon.ico   # add a 256x256 .ico, then uncomment
+nsis:
+  # No spaces in the file name: GitHub renames spaces to dots, which would break latest.yml.
+  artifactName: MediaDock-Setup-${version}.${ext}
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false   # keep settings + download history across reinstalls
+# In-app updates read latest.yml from GitHub Releases. See docs/RELEASING.md.
+publish:
+  provider: github
+  owner: abdkh99
+  repo: MediaDock
