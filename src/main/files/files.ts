@@ -1,4 +1,5 @@
 import { shell } from 'electron'
+import { existsSync } from 'node:fs'
 import { mkdir, readdir, rename, stat } from 'node:fs/promises'
 import { dirname, extname, join } from 'node:path'
 import type { FileEntry } from '@shared/types'
@@ -38,6 +39,7 @@ export function reveal(path: string): void {
 
 export async function renamePath(path: string, newName: string): Promise<string> {
   const target = join(dirname(path), newName)
+  if (target.toLowerCase() !== path.toLowerCase() && existsSync(target)) throw new Error('A file or folder with this name already exists.')
   await rename(path, target)
   return target
 }

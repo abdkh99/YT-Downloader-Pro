@@ -1,5 +1,5 @@
 import { Search } from 'lucide-react'
-import { useMemo, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { Button, PageHeader, Panel } from '@renderer/components/ui'
 import { formatBytes, formatDuration } from '@renderer/lib/format'
 import { useApp } from '@renderer/stores/app'
@@ -71,19 +71,21 @@ export default function Downloader(): JSX.Element {
   const customId = useMemo(() => {
     if (!advanced) return null
     const v = videoRows.find((f) => f.formatId === customV)
-    if (v) return v.kind === 'video' && customA ? `${v.formatId}+${customA}` : v.formatId
+    if (v) return v.kind === 'video' ? `${v.formatId}+${customA || 'ba'}` : v.formatId
     return customA
   }, [advanced, customV, customA, videoRows])
 
   const selection: { value: FormatSelection; label: string } = useMemo(() => {
     if (customId) return { value: { type: 'custom', formatId: customId }, label: `Custom · ${customId}` }
     if (mode === 'audio') return { value: { type: 'audio', codec }, label: `Audio · ${codec === 'best' ? 'best' : codec.toUpperCase()}` }
-    if (height === 'auto') return { value: { type: 'auto' }, label: 'Auto · best (H.264 MP4 preferred)' }
+    if (height === 'auto') return { value: { type: 'auto' }, label: 'Stable · H.264 MP4' }
     return { value: { type: 'height', height }, label: `Video · up to ${height}p` }
   }, [customId, mode, codec, height])
 
-  async function analyze(): Promise<void> {
-    if (!url.trim() || loading) return
+  async function analyze(link?: string): Promise<void> {
+    const target = (link ?? url).trim()
+    if (!target || loading) return
+    setUrl(target)
     setLoading(true)
     setError(null)
     setInfo(null)
@@ -91,7 +93,7 @@ export default function Downloader(): JSX.Element {
     setCustomA(null)
     setHeight('auto')
     try {
-      setInfo(await window.api.media.inspect(url.trim()))
+      setInfo(await window.api.media.inspect(target))
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -113,6 +115,10 @@ export default function Downloader(): JSX.Element {
         selectionLabel: selection.label,
         outputDir: outDir || undefined
       })
+      setUrl('')
+      setInfo(null)
+      setCustomV(null)
+      setCustomA(null)
       setPage('downloads')
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -125,6 +131,29 @@ export default function Downloader(): JSX.Element {
     const p = await window.api.system.pickFolder()
     if (p) setDir(p)
   }
+
+  // Paste or drop a link anywhere to analyze it.
+  useEffect(() => {
+    const take = (e: Event, data: DataTransfer | null): void => {
+      const text = data?.getData('text')?.trim() ?? ''
+      const otherField = e.target instanceof HTMLInputElement && !e.target.placeholder.startsWith('Paste')
+      if (!/^https?:\/\/\S+$/i.test(text) || otherField) return
+      e.preventDefault()
+      setPage('downloader')
+      void analyze(text)
+    }
+    const paste = (e: ClipboardEvent): void => take(e, e.clipboardData)
+    const drop = (e: DragEvent): void => take(e, e.dataTransfer)
+    const over = (e: DragEvent): void => e.preventDefault()
+    window.addEventListener('paste', paste)
+    window.addEventListener('drop', drop)
+    window.addEventListener('dragover', over)
+    return () => {
+      window.removeEventListener('paste', paste)
+      window.removeEventListener('drop', drop)
+      window.removeEventListener('dragover', over)
+    }
+  })
 
   const onEnter = (e: KeyboardEvent<HTMLInputElement>): void => {
     if (e.key === 'Enter') void analyze()
@@ -150,6 +179,13 @@ export default function Downloader(): JSX.Element {
           </div>
           <p className="text-muted -mt-3">One video per link. Playlists are ignored for now.</p>
 
+          {loading && <div className="md-skel" />}
+          {!loading && !info && !error && (
+            <div className="md-drop">
+              <strong>Paste a link anywhere</strong>
+              <span>Press Ctrl + V on any page, or drag a link onto the window.</span>
+            </div>
+          )}
           {error && <div className="rounded-lg border border-bad/40 bg-bad/10 text-bad px-4 py-3">{error}</div>}
 
           {info && (
@@ -167,15 +203,15 @@ export default function Downloader(): JSX.Element {
               <Panel title="Format">
                 <div className="flex flex-col gap-4">
                   <div className="flex gap-2">
-                    <Chip active={mode === 'video'} onClick={() => setMode('video')}>Video</Chip>
-                    <Chip active={mode === 'audio'} onClick={() => setMode('audio')}>Audio only</Chip>
+                    <Chip active={mode === 'video'} onClick={() => { setMode('video'); setCustomV(null); setCustomA(null) }}>Video</Chip>
+                    <Chip active={mode === 'audio'} onClick={() => { setMode('audio'); setCustomV(null); setCustomA(null) }}>Audio only</Chip>
                   </div>
 
                   {mode === 'video' ? (
                     <div className="flex flex-wrap gap-2">
-                      <Chip active={height === 'auto'} onClick={() => setHeight('auto')}>Auto (best)</Chip>
+                      <Chip active={height === 'auto'} onClick={() => setHeight('auto')}>Stable · H.264</Chip>
                       {info.heights.map((h) => (
-                        <Chip key={h} active={height === h} onClick={() => setHeight(h)}>{`${h}p`}</Chip>
+                        <Chip key={h} active={height === h} onClick={() => setHeight(h)}>{h > 1080 && h === info.heights[0] ? `Max quality · ${h}p` : `${h}p`}</Chip>
                       ))}
                       {info.heights.length === 0 && <span className="text-muted">No video qualities reported for this link.</span>}
                     </div>
@@ -187,7 +223,7 @@ export default function Downloader(): JSX.Element {
                     </div>
                   )}
                   <p className="text-muted">
-                    Qualities shown are the ones this link really offers. “Auto” prefers H.264 MP4 + M4A and falls back to whatever is available.
+                    Qualities shown are the ones this link really offers. “Stable” prefers H.264 MP4 + M4A and falls back to whatever is available.
                   </p>
 
                   <button className="text-accent self-start" onClick={() => setAdvanced((v) => !v)}>

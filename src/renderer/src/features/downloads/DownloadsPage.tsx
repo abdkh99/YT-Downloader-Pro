@@ -43,7 +43,7 @@ function Row({ d }: { d: Download }): JSX.Element {
         </div>
         {(live || d.status === 'paused') && (
           <div className="h-1.5 rounded-full bg-raised overflow-hidden" role="progressbar" aria-valuenow={Math.round(d.progress)} aria-valuemin={0} aria-valuemax={100}>
-            <div className={`h-full ${d.status === 'processing' ? 'bg-warn' : 'bg-accent'}`} style={{ width: `${d.status === 'processing' ? 100 : d.progress}%` }} />
+            <div className={`h-full ${d.status === 'processing' ? 'bg-warn' : 'bg-accent'} ${d.status === 'downloading' ? 'md-live' : ''}`} style={{ width: `${d.status === 'processing' ? 100 : d.progress}%` }} />
           </div>
         )}
         {d.status === 'queued' && <div className="text-muted text-[12.5px]">Waiting in queue</div>}
@@ -85,6 +85,26 @@ function Row({ d }: { d: Download }): JSX.Element {
   )
 }
 
+function Bulk({ items }: { items: Download[] }): JSX.Element | null {
+  const api = window.api.downloads
+  const pick = (...st: Download['status'][]): Download[] => items.filter((d) => st.includes(d.status))
+  const acts = [
+    { label: 'Pause all', list: [...pick('queued'), ...pick('downloading')], fn: api.pause },
+    { label: 'Resume all', list: pick('paused', 'interrupted', 'failed'), fn: api.resume },
+    { label: 'Clear completed', list: pick('completed'), fn: api.remove }
+  ].filter((a) => a.list.length > 0)
+  if (acts.length === 0) return null
+  return (
+    <div className="md-dock">
+      {acts.map(({ label, list, fn }) => (
+        <Button key={label} variant="ghost" onClick={() => void run(async () => { await Promise.all(list.map((d) => fn(d.id))) })}>
+          {label} ({list.length})
+        </Button>
+      ))}
+    </div>
+  )
+}
+
 export default function DownloadsPage(): JSX.Element {
   const items = useDownloads((s) => s.items)
   const [filter, setFilter] = useState<Filter>('all')
@@ -92,6 +112,7 @@ export default function DownloadsPage(): JSX.Element {
 
   return (
     <>
+      <Bulk items={items} />
       <PageHeader title="Downloads">
         <div className="flex rounded border border-line overflow-hidden">
           {(Object.keys(filterLabel) as Filter[]).map((f) => (

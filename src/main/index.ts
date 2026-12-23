@@ -16,7 +16,7 @@ function createWindow(): void {
     minHeight: 600,
     show: false,
     autoHideMenuBar: true,
-    backgroundColor: '#0e1116',
+    backgroundColor: '#0f111d',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -27,6 +27,7 @@ function createWindow(): void {
   })
 
   win.once('ready-to-show', () => win.show())
+  for (const ev of ['query-session-end', 'session-end']) win.on(ev as 'session-end', () => manager?.sessionEnding())
 
   // Links open in the default browser; the app window never navigates away.
   win.webContents.setWindowOpenHandler(({ url }) => {

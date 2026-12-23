@@ -12,14 +12,13 @@ export function buildSelectorArgs(sel: FormatSelection): string[] {
   const merge = ['--merge-output-format', 'mp4/mkv']
   switch (sel.type) {
     case 'auto':
-      return ['--format', AUTO_SELECTOR, '--format-sort', 'proto', ...merge]
+      return ['--format', AUTO_SELECTOR, '--format-sort', 'res,proto', ...merge]
     case 'height': {
       const h = sel.height
       return [
         '--format',
-        `bv[height<=${h}][ext=mp4][vcodec^=avc1]+ba[ext=m4a]/bv*[height<=${h}]+ba/b[height<=${h}]`,
-        '--format-sort',
-        'proto',
+        `bv[height=${h}][ext=mp4][vcodec^=avc1]+ba[ext=m4a]/bv*[height<=${h}]+ba/b[height<=${h}]`,
+        '--format-sort', 'res,proto',
         ...merge
       ]
     }
@@ -57,6 +56,7 @@ export function buildDownloadArgs(o: DownloadArgsOptions): string[] {
     '--retries', '10',
     '--fragment-retries', '10',
     '--file-access-retries', '3',
+    '--retry-sleep', 'exp=1:30', '--retry-sleep', 'fragment:exp=1:30',
     '--continue',
     o.overwrite ? '--force-overwrites' : '--no-overwrites',
     ...(o.speedLimitKBps > 0 ? ['--limit-rate', `${o.speedLimitKBps}K`] : []),

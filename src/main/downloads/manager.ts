@@ -211,11 +211,19 @@ export class DownloadManager extends EventEmitter {
     this.emit('removed', id)
   }
 
+  /** Windows shutdown/logoff: yt-dlp may die before we do; don't record that as a failure. */
+  sessionEnding(): void {
+    if (this.closing) return
+    this.closing = true
+    for (const run of this.running.values()) run.intent ||= 'shutdown'
+    setTimeout(() => { this.closing = false; this.pump() }, 30000)
+  }
+
   /** Called on app quit: stop children, persist as "queued" so they continue next launch. */
   async shutdown(): Promise<void> {
     this.closing = true
     for (const run of this.running.values()) {
-      run.intent = 'shutdown'
+      run.intent ||= 'shutdown'
       killTree(run.child)
     }
     const deadline = Date.now() + 4000
@@ -249,7 +257,7 @@ export class DownloadManager extends EventEmitter {
     return d
   }
 
-  private pump(): void {
+  pump(): void {
     if (this.closing) return
     const max = this.getSettings().maxConcurrent
     const queued = [...this.items.values()].filter((d) => d.status === 'queued').sort((a, b) => a.createdAt - b.createdAt)
@@ -278,7 +286,7 @@ export class DownloadManager extends EventEmitter {
       url: d.url,
       selection: d.selection,
       outputDir: d.outputDir,
-      overwrite: s.overwrite,
+      overwrite: s.overwrite && d.downloadedBytes === 0, // --force-overwrites implies --no-continue
       checkFormats: s.checkFormats,
       speedLimitKBps: s.speedLimitKBps,
       ffmpegPath: ff.path,

@@ -54,7 +54,11 @@ export function registerIpc(manager: DownloadManager): void {
   handle(IPC.filesMkdir, (_e, parent, name) => makeFolder(absPathSchema.parse(parent), fileNameSchema.parse(name)))
 
   handle(IPC.settingsGet, () => getSettings())
-  handle(IPC.settingsSet, (_e, patch) => updateSettings(settingsPatchSchema.parse(patch)))
+  handle(IPC.settingsSet, (_e, patch) => {
+    const saved = updateSettings(settingsPatchSchema.parse(patch))
+    manager.pump()
+    return saved
+  })
 
   handle(IPC.pickFolder, async (e) => {
     const win = BrowserWindow.fromWebContents(e.sender)

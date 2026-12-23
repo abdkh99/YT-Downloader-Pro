@@ -53,7 +53,7 @@ export default function App(): JSX.Element {
       <Sidebar />
       <main className="flex-1 min-w-0 flex flex-col">
         {page === 'dashboard' && <Dashboard />}
-        {page === 'downloader' && <Downloader />}
+        <div className={page === 'downloader' ? 'contents' : 'hidden'}><Downloader /></div>
         {page === 'downloads' && <DownloadsPage />}
         {page === 'files' && <FileManager />}
         {page === 'settings' && <SettingsPage />}

@@ -39,3 +39,48 @@ body { @apply bg-bg text-fg font-sans text-[13.5px] antialiased; margin: 0; over
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: rgb(var(--line)); border-radius: 8px; border: 2px solid rgb(var(--bg)); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+@keyframes md-in { from { opacity: 0; transform: translateY(6px) } }
+@keyframes md-pulse { 50% { opacity: .45 } }
+main li, [role=status], [role=alert] { animation: md-in .22s ease-out }
+[role=progressbar] > div { transition: width .35s ease }
+[role=progressbar] > .bg-warn { animation: md-pulse 1.2s ease-in-out infinite }
+button:active:not(:disabled) { transform: scale(.97) }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important } }
+
+:root{--bg:244 245 251;--surface:255 255 255;--raised:235 237 248;--line:220 223 240;--fg:23 26 48;--muted:94 100 134;--accent:70 82 220;--accent-fg:255 255 255}
+.dark{--bg:15 17 29;--surface:23 26 42;--raised:34 38 61;--line:47 52 80;--fg:236 238 250;--muted:150 156 190;--accent:132 146 255;--accent-fg:12 14 36}
+body{font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;font-size:14px}
+main{background:radial-gradient(900px 420px at 85% -10%,rgb(var(--accent)/.14),transparent 70%)}
+nav{width:232px!important;padding:18px 12px!important;gap:6px!important}
+nav>div:first-child{font-size:18px!important;font-weight:700;gap:10px;margin-bottom:16px}
+nav>div:first-child::before{content:"";width:30px;height:30px;border-radius:10px;background:linear-gradient(140deg,rgb(var(--accent)),#c183ff);box-shadow:inset 0 -9px 0 rgb(255 255 255/.28)}
+nav button{height:42px!important;border-radius:12px!important;position:relative}
+nav button[aria-current=page]::before{content:"";position:absolute;left:-12px;top:10px;bottom:10px;width:4px;border-radius:0 4px 4px 0;background:rgb(var(--accent))}
+main>div:has(h1){height:76px!important;border:0!important}
+main h1{font-size:25px!important;font-weight:700!important}
+.rounded{border-radius:10px!important}.rounded-lg{border-radius:16px!important}
+main section,main .rounded-lg.bg-surface{box-shadow:0 12px 30px -20px rgb(10 12 40/.5)}
+main button.h-8{height:36px;padding-inline:14px}
+main section button.border{border-radius:999px!important}
+input:focus,select:focus{outline:0;border-color:rgb(var(--accent))!important;box-shadow:0 0 0 4px rgb(var(--accent)/.18)}
+input[placeholder^="Paste"],input[placeholder^="Paste"]+button{height:52px!important;font-size:15px;border-radius:14px!important;padding-inline:20px!important}
+.max-w-3xl,.max-w-2xl{margin-inline:auto;width:100%}
+.grid-cols-4>div{padding:18px 20px!important}.grid-cols-4 .num{font-size:30px!important}
+.grid-cols-4>div:first-child{background:linear-gradient(135deg,rgb(var(--accent)/.28),rgb(var(--surface)))!important}
+main ul>li.border{padding:14px!important;transition:transform .18s,border-color .18s}
+main ul>li.border:hover{transform:translateY(-2px);border-color:rgb(var(--accent)/.6)}
+li .w-28{width:144px!important;height:81px!important}
+.truncate,.line-clamp-2{unicode-bidi:plaintext}
+[role=progressbar]{height:8px!important}
+[role=progressbar]>.bg-accent{background:linear-gradient(90deg,rgb(var(--accent)),#c183ff)!important}
+[role=progressbar]>.md-live{background:linear-gradient(90deg,transparent,rgb(255 255 255/.45),transparent) 0 0/120px 100% no-repeat,linear-gradient(90deg,rgb(var(--accent)),#c183ff)!important;animation:md-flow 1.4s linear infinite}
+@keyframes md-flow{from{background-position:-120px 0,0 0}to{background-position:calc(100% + 120px) 0,0 0}}
+main .overflow-auto>p.text-muted{margin:40px auto;max-width:440px;padding:44px;border:2px dashed rgb(var(--line));border-radius:20px;text-align:center}
+.md-drop{display:grid;place-items:center;gap:8px;padding:64px 24px;border:2px dashed rgb(var(--line));border-radius:22px;text-align:center;color:rgb(var(--muted));animation:md-in .3s}
+.md-drop strong{font-size:20px;color:rgb(var(--fg))}
+.md-skel{height:122px;flex-shrink:0;border-radius:16px;background:linear-gradient(90deg,rgb(var(--surface)) 30%,rgb(var(--raised)) 50%,rgb(var(--surface)) 70%) 0 0/300% 100%;animation:md-skel 1.2s linear infinite}
+@keyframes md-skel{from{background-position:100% 0}to{background-position:0 0}}
+.md-dock{position:fixed;bottom:18px;left:calc(50% + 116px);transform:translateX(-50%);z-index:20;display:flex;gap:4px;padding:8px;white-space:nowrap;border-radius:18px;border:1px solid rgb(var(--line));background:rgb(var(--surface)/.94);box-shadow:0 18px 40px -16px rgb(0 0 0/.5)}
+.md-dock~.overflow-auto{padding-bottom:96px!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
